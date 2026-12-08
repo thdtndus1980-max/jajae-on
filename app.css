@@ -4,7 +4,7 @@
    COLOUR 따뜻한 회백 캔버스, 흰 카드, 먹색 잉크, 신호 오렌지 #ff5a1f, 상태색 5종
    TYPE Geist 숫자 + Noto Sans KR 본문
    LAYOUT 떠 있는 흰 사이드바 + 넓은 카드 그리드; 760px 이하 상단 가로 내비 */
-:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#0e0f11);--card:light-dark(#fff,#17181b);--ink:light-dark(#16171a,#ededee);--mut:light-dark(#6b6e76,#9b9ea6);--line:light-dark(#e8e8e5,#26282c);--soft:light-dark(#f2f2ef,#1e2024);--acc:#ff5a1f;--accink:light-dark(#d4410a,#ff8152);--accsoft:light-dark(#fff1ea,#2a1a12);--ok:light-dark(#0f9a6a,#3ccf95);--cond:light-dark(#b57600,#f2b84b);--in:light-dark(#2f63f0,#86a6ff);--insp:light-dark(#0b8f9b,#4fd1dc);--ng:light-dark(#e0393f,#ff6b70);--plan:light-dark(#c99a00,#f5d34a);--planbg:light-dark(#fff7cc,#3a3112);--sh:0 1px 2px rgb(16 17 20/.05),0 2px 10px rgb(16 17 20/.04)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#0e0f11);--card:light-dark(#fff,#17181b);--ink:light-dark(#16171a,#ededee);--mut:light-dark(#6b6e76,#9b9ea6);--line:light-dark(#e8e8e5,#26282c);--soft:light-dark(#f2f2ef,#1e2024);--acc:#ff5a1f;--accink:light-dark(#d4410a,#ff8152);--accsoft:light-dark(#fff1ea,#2a1a12);--ok:light-dark(#0f9a6a,#3ccf95);--cond:light-dark(#b57600,#f2b84b);--in:light-dark(#2f63f0,#86a6ff);--insp:light-dark(#0b8f9b,#4fd1dc);--ng:light-dark(#e0393f,#ff6b70);--plan:light-dark(#c99a00,#f5d34a);--planbg:light-dark(#fff7cc,#3a3112);--tr:var(--ng);--ty:light-dark(#f5c400,#f5d34a);--tyi:light-dark(#7a5c00,#f5d34a);--tyf:#3a2c00;--tg:var(--ok);--tb:var(--in);--tb2:color-mix(in srgb,var(--in) 40%,transparent);--sh:0 1px 2px rgb(16 17 20/.05),0 2px 10px rgb(16 17 20/.04)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -94,8 +94,8 @@ h3 small{color:var(--mut);font-weight:400;font-size:13px}
 .sb{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--soft);gap:2px}
 .sb i{display:block;height:100%;border-radius:6px}
 @media(max-width:600px){.srow{grid-template-columns:repeat(4,minmax(0,1fr))}.srow>:first-child,.srow>.sb{grid-column:1/-1}.srow.h{display:none}.srow .r::before{content:attr(data-l)" ";color:var(--mut);font-size:13px}}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}
-.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--ci,var(--c))}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
 .todo{list-style:none;margin:0;padding:0}
 .todo li button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 4px;color:inherit;font:inherit;cursor:pointer}
 .todo li:first-child button{border-top:0}
@@ -113,7 +113,7 @@ input:hover,select:hover,textarea:hover{border-color:color-mix(in srgb,var(--ink
 input[type=checkbox],input[type=radio]{width:18px;min-height:18px;height:18px;accent-color:var(--acc);flex:none;margin:0}
 textarea{min-height:76px;resize:vertical}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.tw{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);overflow:hidden}
+.tw{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);overflow:auto}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}
 .tbl th{text-align:left;font-weight:500;color:var(--mut);font-size:13px;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--soft)}
 .tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -149,9 +149,9 @@ textarea{min-height:76px;resize:vertical}
 .lk{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer;padding:0;text-align:left;overflow-wrap:anywhere}
 .chk{list-style:none;padding:0;margin:0}
 .chk li{display:grid;grid-template-columns:22px minmax(7em,auto) minmax(0,1fr);gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
-.chk .m{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 12px Geist;margin-top:1px;background:var(--c)}
+.chk .m{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:var(--cf,#fff);font:700 12px Geist;margin-top:1px;background:var(--c)}
 .chk .t{color:var(--mut)}
-.chk .t b{color:var(--c);font-weight:500;margin-right:6px}
+.chk .t b{color:var(--ci,var(--c));font-weight:500;margin-right:6px}
 .chk .t small{display:block;font-size:13px}
 .score{display:flex;align-items:baseline;gap:12px;margin:2px 0 10px;flex-wrap:wrap}
 .score b{font:700 40px/1 Geist}
@@ -168,7 +168,7 @@ textarea{min-height:76px;resize:vertical}
 .steps{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:4px;margin:16px 0 20px;font-size:13px;color:var(--mut);line-height:1.25}
 .steps i{display:block;height:5px;border-radius:3px;background:var(--line);margin-bottom:6px}
 .steps .d i{background:var(--ink)}.steps .d{color:var(--ink)}
-.steps .c i{background:var(--acc)}.steps .c{color:var(--accink);font-weight:700}
+.steps .c i{background:var(--tg)}.steps .c{color:var(--tg);font-weight:700}
 .steps .c.f i{background:var(--ng)}.steps .c.f{color:var(--ng)}
 .sec{border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
 .hint{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mut)}
@@ -291,8 +291,8 @@ ul.mini li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;pa
 .fixed{min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:12px;background:var(--soft);font-weight:500}
 .ctab td{padding:6px 8px}.ctab input{min-height:40px;padding:6px 10px}
 .c{text-align:center}
-.nextstep{background:var(--accsoft);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:14px;margin:0 0 10px}
-.nextstep b{color:var(--accink);margin-right:6px}
+.nextstep{background:var(--planbg);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:14px;margin:0 0 10px}
+.nextstep b{color:var(--tyi);margin-right:6px}
 input[type=date]{cursor:pointer}
 .ctab tr.sub td{border-top:1px dashed var(--line,#e6e6e2)}
 .ctab tr.addrow td{padding:4px 10px 10px;border-top:0}
@@ -301,13 +301,14 @@ input[type=date]{cursor:pointer}
 /* 반입 상태 버튼: 주황 승인됨 · 노랑 반입 예정 · 파랑 송장 검증 */
 .mst{display:inline-flex;align-items:center;gap:4px;padding:6px 11px;border-radius:9px;font-size:13px;font-weight:500;white-space:nowrap;background:var(--soft);color:var(--mut);border:1px solid var(--line)}
 .mst.acc{background:var(--acc);color:#fff;border-color:var(--acc)}
-.mst.plan{background:#ffd60a;color:#4a3a00;border-color:#f2c200}
+.mst.plan{background:var(--ty);color:var(--tyf);border-color:var(--ty)}
+.mst.g{background:var(--tg);color:#fff;border-color:var(--tg)}
 .mst.in{background:var(--in);color:#fff;border-color:var(--in)}
 .mlegend{display:flex;flex-wrap:wrap;gap:14px;margin:-4px 0 14px;font-size:13px;color:var(--mut)}
 .mlegend span{display:inline-flex;align-items:center;gap:6px}
 .mlegend i{width:12px;height:12px;border-radius:4px;display:inline-block}
 .mlegend i.acc{background:var(--acc)}.mlegend i.plan{background:#ffd60a}.mlegend i.in{background:var(--in)}
-.steps .c.pl i{background:#ffd60a}
+.steps .c.pl i{background:var(--ty)}.steps .c.pl{color:var(--tyi)}
 .plansec{background:var(--planbg);border-radius:12px;padding:12px 14px}
 .upgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
 .upgrid>div{border:1px dashed var(--line);border-radius:12px;padding:10px 12px}
@@ -373,3 +374,29 @@ details>summary{cursor:pointer}
 .mlegend .foldall{margin-left:auto}
 /* 승인현황 범례의 주황 네모가 로그인 화면용 .acc 버튼 규칙(min-height 56px)을 물려받아 길게 늘어나던 것 바로잡음 */
 .mlegend i.acc{min-height:0;width:12px;height:12px;padding:0;border:0;border-radius:4px;display:inline-block}
+/* 신호등 색 범례 (빨강 부적합·보완 / 노랑 입력 대기 / 초록 진행 중 / 파랑 완료) */
+.tleg{display:inline-flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.tleg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+/* 위 목록 · 아래 작성창: 작성창은 옅은 회색 바탕과 위쪽 진한 선으로 목록과 구분 */
+.tbh{margin:0;font-size:17px;flex:1 1 auto}.tbh small{font-weight:400;margin-left:6px}
+.tbl tr.on td{background:color-mix(in srgb,var(--acc) 7%,var(--card))}
+.wform{margin-top:22px;background:var(--soft);border:1px solid color-mix(in srgb,var(--ink) 12%,var(--line));border-top:3px solid var(--ink);box-shadow:none;scroll-margin-top:16px}
+.wform .fixed,.wform .crow{background:var(--card)}
+.wtag{display:inline-block;font-size:12px;font-weight:700;color:var(--card);background:var(--ink);border-radius:6px;padding:2px 8px;margin-bottom:6px}
+.wsec{font-size:14px;font-weight:700;margin:20px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+.wform .ch+.wsec,.wform .ch+.fg{margin-top:0}.wform .ch+.wsec{border-top:0;padding-top:0}
+/* 업체 대시보드 단계 칸의 설명 · 공종별 대장의 공종 묶음 줄 */
+.s2 .st{font-size:12px;color:var(--mut);line-height:1.35}
+.tbl tr.tgrp td{background:var(--soft);font-weight:700;font-size:14px;padding:9px 14px}.tbl tr.tgrp small{font-weight:400;color:var(--mut);margin-left:6px}
+@media(max-width:600px){.stack tr.tgrp td{display:block;text-align:left}}
+/* 업체 공급원승인 현황 세 칸: 위 숫자 칸과 아래 목록이 같은 열, 같은 색 */
+.v3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.v3 .k{border-top:4px solid var(--c);background:color-mix(in srgb,var(--c) 8%,var(--card))}
+.v3 .vlist{margin-top:10px;border-top:4px solid var(--c);padding:16px}
+.v3 .vlist h3{margin:0 0 2px;font-size:15px}.v3 .vlist h3 small{font-weight:400}
+.v3 .todo li button{grid-template-columns:minmax(0,1fr)}
+.v3 .todo .pill{justify-self:start}
+@media(max-width:900px){.v3{grid-template-columns:minmax(0,1fr)}}
+/* 왼쪽 아래 내 계정 칸: 이름이 한 글자씩 꺾이지 않게, 좁으면 '계정 바꾸기'를 아래 줄로 */
+.who-me{flex-wrap:wrap}.who-me>div{min-width:8em}
+@media(max-width:600px){.stack tr.tgrp td::before{display:none}}

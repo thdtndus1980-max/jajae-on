@@ -22,11 +22,12 @@ async function dlSave({filename,data}){const type=/\.html?$/i.test(filename)?'te
 
 /* ---------- 기준 정보 ---------- */
 const ROLE={admin:'본사 관리자',writer:'작성(품질·공사)',qa:'품질팀장',pm:'현장소장',sup:'감리',vendor:'협력업체'};
-const ST={req:['서류 제출 대기','mut'],ai:['승인요청 (AI 검토)','in'],review:['원청 작성자 검토','accink'],fix:['부적합·보완 요청','ng'],qa:['품질팀장 검토','accink'],pm:['현장소장 승인','accink'],ready:['원청 승인 (감리 제출 대기)','insp'],sup:['감리 검토 대기','insp'],done:['감리 승인','ok'],cond:['감리 조건부 승인','cond']};
+/* 상태 색은 신호등 4가지만 씁니다: tr 빨강(부적합·보완) / ty 노랑(입력 대기) / tg 초록(진행 중·그 밖의 구분) / tb 파랑(적합·승인·완료) */
+const ST={req:['서류 제출 대기','ty'],ai:['승인요청 (AI 검토)','tg'],review:['원청 작성자 검토','tg'],fix:['부적합·보완 요청','tr'],qa:['품질팀장 검토','tg'],pm:['현장소장 승인','tg'],ready:['원청 승인 (감리 제출 대기)','tg'],sup:['감리 검토 대기','tg'],done:['감리 승인','tb'],cond:['감리 조건부 승인','tb']};
 const STEPS=['계약·자재 등록','업체 제출','AI 1차 검토','원청 작성','품질팀장 검토','현장소장 승인','감리 결재'];
 const SIDX={req:1,ai:2,review:3,fix:3,qa:4,pm:5,ready:6,sup:6,done:7,cond:7};
-/* 반입검수 흐름: 반입 예정(노랑) → 반입일 송장 검증(파랑, 하역·포장 사진) → 검수요청(원청→감리) → 원청·감리 합동 검수 → 검수승인 → 승인(감리→원청) */
-const IST={plan:['반입 예정','plan'],inv:['송장 검증','in'],req:['검수요청','accink'],pass:['검수승인','insp'],ok:['승인','ok'],ng:['부적합','ng']};
+/* 반입검수 흐름: 반입 예정(노랑) → 반입일 송장 검증(초록, 하역·포장 사진) → 검수요청(원청→감리) → 원청·감리 합동 검수 → 검수승인 → 승인(감리→원청) */
+const IST={plan:['반입 예정','ty'],inv:['송장 검증','tg'],req:['검수요청','tg'],pass:['검수승인','tg'],ok:['승인','tb'],ng:['부적합','tr']};
 const ISTEPS=[['plan','반입 예정'],['inv','송장 검증'],['req','검수요청 (원청→감리)'],['pass','합동 검수 · 검수승인'],['ok','승인 (감리→원청)']];
 const IIDX={plan:0,inv:1,req:2,pass:3,ok:4,ng:-1};
 /* 반입 예정일이 되면 송장 검증으로. 옛 단계(하역·포장, 원청 단독 규격 확인)는 송장 검증으로 합침 */
@@ -35,7 +36,7 @@ const normM=m=>{if(Array.isArray(m.reqs))m.reqs=m.reqs.map(q=>normQ({...q}));ret
 const tmrw=()=>{const d=new Date();d.setDate(d.getDate()+1);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const SITE_URL=location.href.split('#')[0];
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const AIC={'적합':'ok','보완':'cond','누락':'ng','확인필요':'in','부적합':'ng'};
+const AIC={'적합':'tb','보완':'tr','누락':'tr','확인필요':'ty','부적합':'tr'};
 /* 시범 운영: 수송동 아크로 현장, 협력사 3곳, 2027년 2월 시작 (협력사 이름은 db.js 테스트 계정과 같게) */
 const PILOT={site:'수송동 아크로',vendors:['우진내장','동해레미콘','청명유리'],start:'2027년 2월'};
 const DEF_TRADES=['가설공사','토공사','철근콘크리트공사','철골공사','조적공사','미장공사','방수공사','단열공사','타일공사','석공사','목공사','금속공사','창호공사','유리공사','지붕·홈통공사','수장공사','도장공사','주방가구공사','기계설비공사','전기공사','정보통신공사','소방공사','조경공사','부대토목공사'];
@@ -54,7 +55,7 @@ const HELP={'c-vname':'처음 계약하는 업체면 이름만 적으면 함께 
 'f-mat':'자재 이름만 적습니다. 예: 레미콘, 이형철근','f-spec':'설계도서의 규격·품번을 적습니다. 예: 25-24-150, SD500 D13','f-vendor':'자재를 납품하는 업체명입니다','f-due':'달력에서 고릅니다. 모르면 비워 둡니다','f-std':'AI가 시험성적서 값과 비교할 기준입니다. 예: 압축강도 24MPa 이상, KS F 4009',
 'c-find':'숫자만 쳐도 하이픈(-)이 자동으로 들어갑니다. 업체명 일부로도 찾을 수 있습니다','c-name':'계약서 제목을 짧게 적습니다. 예: 골조 레미콘 납품','c-date':'달력에서 고릅니다','c-dl':'업체가 공급원 승인서류를 내야 하는 날입니다. 요청 메일에 함께 적힙니다','c-std':'선택 사항입니다. 적으면 AI 검토에 쓰입니다. 예: 압축강도 24MPa 이상',
 'nv-name':'사업자등록증에 적힌 상호를 적습니다',
-'v-find':'업체명 일부나 사업자등록번호 숫자로 찾습니다','v-name':'사업자등록증에 적힌 상호를 적습니다','v-biz':'숫자 10자리만 치면 하이픈(-)이 자동으로 들어가고, 번호가 맞는지 확인합니다','v-memo':'선택 사항입니다. 예: 공장 위치, 납품 조건',
+'v-name':'사업자등록증에 적힌 상호를 적습니다','v-biz':'숫자 10자리만 치면 하이픈(-)이 자동으로 들어가고, 번호가 맞는지 확인합니다','v-memo':'선택 사항입니다. 예: 공장 위치, 납품 조건',
 'm-co':'화면 위쪽과 메일에 쓰이는 회사 이름입니다','m-site':'새 현장 이름을 적고 넣기를 누릅니다','m-trade':'예: 승강기공사. 이미 있는 공종은 넣을 수 없습니다','ck-k':'AI가 확인할 서류 이름입니다. 예: 품질관리계획서','ck-d':'AI가 판정할 때 볼 기준입니다. 예: 현장명·품목 일치',
 'memo':'적은 내용은 이력에 남고, 보완 요청이면 업체 화면에 그대로 보입니다','refile':'PDF·사진·ZIP을 여러 개 고를 수 있습니다. 한글(HWP)·엑셀은 PDF로 바꿔 올립니다','r-std':'원청이 적어 두면 AI가 시험값과 비교합니다','replyfile':'감리 회신 공문을 PDF나 사진으로 올립니다',
 'q-date':'달력에서 고릅니다','q-qty':'숫자와 단위를 함께 적습니다. 예: 120 m³, 24 ton','q-note':'예: 로트 번호, 차량번호 12가3456','q-file':'송장이나 시험성적서가 있으면 올립니다',
@@ -86,8 +87,13 @@ const todoSubs=()=>vis().filter(canAct);
 const todoInsp=()=>{const o=[];for(const m of visM())for(const q of reqs(m))if(canInsp(m,q))o.push([m,q]);return o};
 const canRec=()=>['admin','writer','qa','pm','vendor'].includes(R());
 const canSubmit=()=>['admin','writer','vendor'].includes(R());
-const pill=st=>ST[st]?`<span class="pill" style="--c:var(--${ST[st][1]})">${ST[st][0]}</span>`:'';
-const ipill=st=>IST[st]?`<span class="pill" style="--c:var(--${IST[st][1]})">${IST[st][0]}</span>`:'';
+/* cv: 색 변수 묶음 (노랑은 글자색을 진하게 따로 씀) · tpill: 라벨은 부르는 쪽에서 esc 처리 */
+const cv=c=>`--c:var(--${c});--ci:var(--${c}i,var(--${c}));--cf:var(--${c}f,#fff)`;
+const tpill=(l,c)=>`<span class="pill" style="${cv(c)}">${l}</span>`;
+const aic=v=>v==='적합'?'tb':['부적합','보완','누락'].includes(v)?'tr':'ty';
+const tlegend=()=>`<span class="tleg"><span style="--c:var(--tr)">부적합·보완</span><span style="--c:var(--ty)">입력·반입 대기</span><span style="--c:var(--tg)">진행 중</span><span style="--c:var(--tb)">적합·승인·완료</span></span>`;
+const pill=st=>ST[st]?tpill(ST[st][0],ST[st][1]):'';
+const ipill=st=>IST[st]?tpill(IST[st][0],IST[st][1]):'';
 const nm=uid=>uid?`<span class="nm" data-uid="${esc(uid)}">사용자</span>`:'';
 async function names(){if(!A.user)return;const els=$$('[data-uid]');if(!els.length)return;const ids=[...new Set(els.map(e=>e.dataset.uid))];let ps;try{ps=await A.user.profiles(ids)}catch(e){return}
  for(const e of els){const p=ps[e.dataset.uid];if(!p)continue;if(e.tagName==='IMG')e.src=p.avatarUrl;else e.textContent=p.name||(p.isMe?'나':'사용자')}}
@@ -104,7 +110,7 @@ const center=(t,l)=>`<div class="center card"><h1>${t}</h1><p class="lead">${l}<
 const VIEWS={supv:supvView,vendors:venView,contracts:conView,dashboard:dash,items:itemView,approvals:reqView,submit:submitView,register:regView,istat:matView,inspect:inspView,ilog:ilogView,manage:manage};
 const ALIAS={requests:'approvals',materials:'istat'};
 const isWon=()=>['admin','writer','qa','pm','sup'].includes(R());
-const NAVR={writer:['dashboard','contracts','vendors','supv','items','approvals','submit','register','istat','inspect','ilog'],qa:['approvals','dashboard','inspect','register','istat','ilog','supv'],pm:['approvals','dashboard','inspect','register','istat','ilog','supv'],sup:['approvals','inspect','supv'],vendor:['approvals','vendors','items','submit','istat','inspect']};
+const NAVR={writer:['dashboard','contracts','vendors','supv','items','approvals','submit','register','istat','inspect','ilog'],qa:['approvals','dashboard','inspect','register','istat','ilog','supv'],pm:['approvals','dashboard','inspect','register','istat','ilog','supv'],sup:['approvals','inspect','supv'],vendor:['dashboard','approvals','items','submit','register','istat','inspect','ilog','vendors']};
 const navAllowed=v=>{const r=R();if(!r)return false;if(v==='manage')return A.owner;const L=NAVR[r];return!L||L.includes(v)};
 const defView=()=>(NAVR[R()]||['dashboard'])[0];
 const navOK=v=>navAllowed(v)&&navOK0(v);
@@ -129,7 +135,7 @@ function top(){
  $('#site').innerHTML=`<option value="all">전체 현장${ss.length?` · ${ss.length}곳`:''}</option>`+ss.map(s=>`<option value="${esc(s.id)}" ${s.id===A.site?'selected':''}>${esc(s.name)}</option>`).join('');
  $('#sitef').hidden=!m||!A.cfg;$('#nav').hidden=!m||!A.cfg;
  $('#bdg').textContent=m?((todoSubs().length+todoInsp().length)||''):'';
- $('[data-v=manage]').hidden=!A.owner;$('[data-v=contracts]').hidden=!m||R()==='sup';$('[data-v=vendors]').hidden=!m||R()==='sup';$('[data-v=supv]').hidden=!m||R()==='vendor';{const lg=$('#colog'),id=A.cfg?.logo?.id;if(lg){lg.hidden=!id;if(id&&lg.dataset.id!==id){lg.dataset.id=id;fileImg(lg,id)}}}$('[data-v=items]').hidden=!m||R()==='sup';$('[data-v=submit]').hidden=!canSubmit();$$('#nav a').forEach(a=>{if(m&&!navOK(a.dataset.v))a.hidden=true});$$('#nav .ng-h').forEach(g=>{g.hidden=!g.nextElementSibling||[...g.parentElement.querySelectorAll(`a[data-g="${g.dataset.g}"]`)].every(a=>a.hidden)});
+ {const da=$('[data-v=dashboard]'),lb=R()==='vendor'?'우리 회사 대시보드':'전사 대시보드';if(da&&da.lastChild.textContent!==lb)da.lastChild.textContent=lb}$('[data-v=manage]').hidden=!A.owner;$('[data-v=contracts]').hidden=!m||R()==='sup';$('[data-v=vendors]').hidden=!m||R()==='sup';$('[data-v=supv]').hidden=!m||R()==='vendor';{const lg=$('#colog'),id=A.cfg?.logo?.id;if(lg){lg.hidden=!id;if(id&&lg.dataset.id!==id){lg.dataset.id=id;fileImg(lg,id)}}}$('[data-v=items]').hidden=!m||R()==='sup';$('[data-v=submit]').hidden=!canSubmit();$$('#nav a').forEach(a=>{if(m&&!navOK(a.dataset.v))a.hidden=true});$$('#nav .ng-h').forEach(g=>{g.hidden=!g.nextElementSibling||[...g.parentElement.querySelectorAll(`a[data-g="${g.dataset.g}"]`)].every(a=>a.hidden)});
  {const wh=A.me?`<img src="${esc(A.me.avatarUrl)}" alt=""><div style="flex:1"><b>${esc(A.me.name||'나')}</b><small>${esc(m?ROLE[m.role]+(m.vendor?' · '+m.vendor:''):'승인 대기')}</small></div><button class="btn sm" data-act="logout" title="다른 계정으로 들어가기">계정 바꾸기</button>`:'';if($('#whome').dataset.h!==wh){$('#whome').dataset.h=wh;$('#whome').innerHTML=wh}}
  $('#obbtn').hidden=!A.me||!A.mcp?.test;
 }
@@ -167,7 +173,46 @@ async function doJoin(b){const role=$('input[name=jrole]:checked')?.value,sites=
  b.disabled=true;try{await docRef('joins',A.uid).set({role,sites,vendor,note,at:T()});A.jedit=false;A.painted='';toast('사용 신청을 보냈습니다')}catch(e){b.disabled=false;toast(dbErr(e))}}
 
 /* ---------- 대시보드 ---------- */
+/* 업체 대시보드: 계약 → 자재 등록 → 서류 제출 → 공급원 승인 → 반입 → 검수 순서로 우리 회사 건수와 할 일을 보여 줌 */
+function venDash(){
+ const m=mem(),V=m.vendor||'',subs=vis(),mats=visM();
+ const cs=A.contracts.filter(c=>inSite(c)&&c.status==='done'&&c.vendor===V);
+ const its=A.items.filter(i=>i.vendor===V&&inSite(i));
+ const need=[];for(const c of cs)for(const t of (c.trades||[c.trade]).filter(Boolean))if(!its.some(i=>i.contractId===c.id&&i.trade===t))need.push({c,t});
+ const S=st=>subs.filter(s=>st.includes(s.stage)),sReq=S(['req']),sFix=S(['fix']),sWip=S(['ai','review','qa','pm','ready','sup']),sFin=S(['done','cond']);
+ const Q=[];for(const x of mats)for(const q of reqs(x))Q.push([x,q]);const qs=st=>Q.filter(([,q])=>st.includes(q.stage));
+ const toPlan=mats.filter(x=>canStart(x)&&!reqs(x).some(q=>['plan','inv'].includes(q.stage))),qPlan=qs(['plan']),qInv=qs(['inv']),qJoint=qs(['req','pass']),qOk=qs(['ok']),qNg=qs(['ng']);
+ const todoN=need.length+sReq.length+sFix.length+qInv.length,over=sReq.filter(s=>s.deadline&&s.deadline<today()).length;
+ const step=(l,n,c,go,t)=>`<button class="s2${c==='tr'?' bad sep':''}" data-act="go" data-v="${go}" title="${esc(t)}" style="--c:var(--${c})"><span class="sl">${l}</span><b>${n}</b><small class="st">${t}</small></button>`;
+ const li=(act,v,a,b,p,c)=>`<li><button data-act="${act}" data-v="${esc(v)}"><span>${a} <small>${b}</small></span>${p}<small>${c}</small></button></li>`;
+ const todo=[...sFix.map(s=>li('open',s.id,esc(s.mat||s.maker||'자재'),esc(s.maker||''),pill('fix'),`${esc(sname(s.site))} · ${esc(s.trade)}${s.fixNote?' · '+esc(s.fixNote.slice(0,50)):''}`)),
+  ...need.map(({c,t})=>li('go','#items',esc(t)+' 자재 등록',esc(c.name||''),tpill('자재 등록 필요','ty'),`${esc(sname(c.site))} · 기한 ${esc(c.deadline||'-')}`)),
+  ...sReq.sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9')).map(s=>{const o=s.deadline&&s.deadline<today();return li('open',s.id,esc(s.mat||s.maker||'자재'),esc(s.maker||''),pill('req'),`${esc(sname(s.site))} · ${esc(s.trade)} · <span style="color:var(--${o?'tr':'mut'})">기한 ${esc(s.deadline||'-')}${o?' 지남':''}</span>`)}),
+  ...qInv.map(([x,q])=>li('openm',x.id,esc(x.name)+' 송장·사진 올리기',esc(q.qty||''),ipill('inv'),`${esc(sname(x.site))} · 반입 ${esc(q.date||'')}`))];
+ const wip=[...sWip.map(s=>li('open',s.id,esc(s.mat||s.maker||'자재'),esc(s.maker||''),pill(s.stage),`${esc(sname(s.site))} · ${esc(s.trade)}`)),...qJoint.map(([x,q])=>li('openm',x.id,esc(x.name)+' 검수',esc(q.qty||''),ipill(q.stage),`${esc(sname(x.site))} · 반입 ${esc(q.date||'')}`))];
+ paint(`<div class="ph"><div><h1>${esc(V||'우리 회사')} 할 일</h1><p class="lead">계약 → 자재 등록 → 서류 제출 → 공급원 승인 → 자재 반입 → 검수 순서입니다 · ${fy(T())} 현재</p></div>${sReq.length+sFix.length?'<a class="btn pri" href="#submit">서류 제출하기</a>':need.length?'<a class="btn pri" href="#items">자재 등록하기</a>':''}</div>
+ <div class="kpis">
+  <div class="k hot"><span style="--c:var(--ty)">지금 해야 할 일</span><b>${todoN}</b><small>${over?`제출 기한 지남 ${over}건`:'자재 등록 · 서류 제출 · 보완 · 송장'}</small></div>
+  <div class="k"><span style="--c:var(--tg)">공급원 승인 대기</span><b>${sWip.length}</b><small>원청·감리 검토 중</small></div>
+  <div class="k"><span style="--c:var(--ty)">자재 반입 대기</span><b>${toPlan.length+qPlan.length}</b><small>반입 계획 전 ${toPlan.length} · 반입 예정 ${qPlan.length}</small></div>
+  <div class="k"><span style="--c:var(--tg)">검수 대기</span><b>${qInv.length+qJoint.length}</b><small>송장 검증 ${qInv.length} · 합동 검수 ${qJoint.length}</small></div>
+  <div class="k"><span style="--c:var(--tb)">승인 자재</span><b>${mats.length}</b><small>검수 완료 ${qOk.length}건</small></div>
+ </div>
+ <div class="flow">
+  <div class="grp"><div class="gh"><span class="tag0">1</span><h2>공급원 승인 단계</h2><span class="tot">계약 ${cs.length}건 · 등록 자재 ${its.length}종 · 칸을 누르면 해당 화면으로 갑니다</span></div><div class="steps2" style="--n:5">
+   ${step('자재 등록 필요',need.length,'ty','#items','계약 공종 중 자재를 아직 넣지 않은 곳')}${step('서류 제출 대기',sReq.length,'ty','#submit','자재업체별로 승인서류를 올릴 건')}${step('원청·감리 검토 중',sWip.length,'tg','#approvals','AI 검토 → 원청 결재 → 감리 결재')}${step('승인 완료',sFin.length,'tb','#register','감리 승인 (조건부 포함)')}${step('보완 필요',sFix.length,'tr','#submit','보완 서류를 다시 올릴 건')}</div></div>
+  <div class="grp"><div class="gh"><span class="tag0">2</span><h2>반입 검수 단계</h2><span class="tot">승인 자재 ${mats.length}종</span></div><div class="steps2" style="--n:5">
+   ${step('반입 계획 전',toPlan.length,'ty','#istat','승인됐고 반입 계획을 아직 넣지 않은 자재')}${step('반입 예정',qPlan.length,'ty','#inspect','반입일이 되면 송장 검증으로 넘어감')}${step('검수 진행 중',qInv.length+qJoint.length,'tg','#inspect','송장 검증 → 원청·감리 합동 검수')}${step('검수 완료',qOk.length,'tb','#ilog','감리 승인')}${step('부적합',qNg.length,'tr','#ilog','검수 부적합')}</div></div>
+ </div>
+ <div class="mlegend" style="margin-top:14px">${tlegend()}</div>
+ ${!cs.length?`<div class="card"><h2>시작하기</h2><p class="note">원청이 계약을 완료하면 계약 공종이 생기고, 자재 등록 메뉴에서 자재를 넣을 수 있습니다.</p></div>`:''}
+ <div class="g2">
+  <div class="card"><div class="ch"><h2>지금 해야 할 일</h2><span class="note" style="margin:0">${todo.length}건</span></div>${todo.length?`<ul class="todo">${todo.join('')}</ul>`:'<p class="note">지금 할 일이 없습니다</p>'}</div>
+  <div class="card"><div class="ch"><h2>원청·감리 처리 중</h2><span class="note" style="margin:0">${wip.length}건</span></div>${wip.length?`<ul class="todo">${wip.slice(0,8).join('')}</ul>${wip.length>8?'<a class="lk" href="#approvals">모두 보기</a>':''}`:'<p class="note">기다리는 건이 없습니다</p>'}</div>
+ </div>`,'vdash');
+}
 function dash(){
+ if(R()==='vendor')return venDash();
  const subs=vis(),mats=visM(),allQ=mats.flatMap(m=>reqs(m).map(q=>({...q,m})));
  const c=(...st)=>subs.filter(s=>st.includes(s.stage)).length,ci=st=>allQ.filter(q=>q.stage===st).length;
  const G1=G1of(subs);
@@ -182,14 +227,14 @@ function dash(){
  const smx=Math.max(1,...sd.map(x=>x.a+x.c));
  const td={};for(const m of mats)td[m.trade]=(td[m.trade]||0)+1;const tdat=Object.entries(td).sort((a,b)=>b[1]-a[1]).slice(0,10),tmx=Math.max(1,...tdat.map(x=>x[1]));
  const tl=[...todoSubs().map(s=>({t:'s',id:s.id,a:s.mat,b:s.vendor,st:pill(s.stage),c:`${sname(s.site)} · ${s.no||s.id}`,at:s.updatedAt||0})),...todoInsp().map(([m,q])=>({t:'m',id:m.id,a:m.name+' 검수',b:q.qty||'',st:ipill(q.stage),c:`${sname(m.site)} · ${q.date||''}`,at:q.at||0}))].sort((a,b)=>b.at-a.at).slice(0,7);
- const stepRow=(G,mx,key)=>`<div class="steps2" style="--n:${G.length}">${G.map((x,i)=>`<button class="s2 ${x.c==='ng'?'bad sep':''}" title="${esc(x.t||'')}" data-act="${key}" data-v="${x.k.join?x.k.join(','):x.k}" style="--c:var(--${x.c})"><span class="sl">${x.l}</span><b>${x.n}</b><span class="pb"><i style="width:${x.n/mx*100}%"></i></span></button>`).join('')}</div>`;
+ const stepRow=(G,mx,key)=>`<div class="steps2" style="--n:${G.length}">${G.map((x,i)=>`<button class="s2 ${x.c==='tr'?'bad sep':''}" title="${esc(x.t||'')}" data-act="${key}" data-v="${x.k.join?x.k.join(','):x.k}" style="--c:var(--${x.c})"><span class="sl">${x.l}</span><b>${x.n}</b><span class="pb"><i style="width:${x.n/mx*100}%"></i></span></button>`).join('')}</div>`;
  paint(`<div class="ph"><div><h1>${esc(title)}</h1><p class="lead">${esc(where)} · ${fy(T())} 현재</p></div>${canSubmit()?'<a class="btn pri" href="#submit">새 승인 요청</a>':''}</div>
  <div class="kpis">
-  <div class="k hot"><span style="--c:var(--acc)">내 처리 대기</span><b>${mine}</b><small>${esc(ROLE[R()])} 기준</small></div>
-  <div class="k"><span style="--c:var(--ok)">승인 자재</span><b>${ap}</b><small>조건부 ${cd}품목 별도</small></div>
-  <div class="k"><span style="--c:var(--in)">반입 검수 요청</span><b>${t2}</b><small>누적 건수</small></div>
-  <div class="k"><span style="--c:var(--ng)">검수 부적합률</span><b>${ngRate.toFixed(1)}%</b><small>${ng}건 / ${t2}건</small></div>
-  <div class="k"><span style="--c:var(--insp)">평균 승인 소요</span><b>${avg==null?'-':avg.toFixed(1)+'일'}</b><small>제출부터 감리 승인까지</small></div>
+  <div class="k hot"><span style="--c:var(--ty)">내 처리 대기</span><b>${mine}</b><small>${esc(ROLE[R()])} 기준</small></div>
+  <div class="k"><span style="--c:var(--tb)">승인 자재</span><b>${ap}</b><small>조건부 ${cd}품목 별도</small></div>
+  <div class="k"><span style="--c:var(--tg)">반입 검수 요청</span><b>${t2}</b><small>누적 건수</small></div>
+  <div class="k"><span style="--c:var(--tr)">검수 부적합률</span><b>${ngRate.toFixed(1)}%</b><small>${ng}건 / ${t2}건</small></div>
+  <div class="k"><span style="--c:var(--mut)">평균 승인 소요</span><b>${avg==null?'-':avg.toFixed(1)+'일'}</b><small>제출부터 감리 승인까지</small></div>
  </div>
  <div class="flow">
   <div class="grp"><div class="gh"><span class="tag0">1</span><h2>공급원 승인 단계</h2><span class="tot">전체 <b>${t1}</b>건 · 서류 제출 대기 <b>${c('req')}</b>건 · 진행 중 <b>${t1-c('done','cond','req')}</b>건 · 제출 기한 지남 <b style="color:var(--ng)">${subs.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()).length}</b>건</span></div>${stepRow(G1,mx1,'st')}${waitBox(W1of(subs),1)}</div>
@@ -197,9 +242,9 @@ function dash(){
  </div>
  ${t1+t2===0?`<div class="card"><h2>시작하기</h2><p class="note">계약 현황에서 계약을 완료하고, 협력업체 계정이 자재를 등록해 승인서류를 올리면 이곳이 채워집니다. 관리 화면에서 예시 데이터를 넣으면 바로 살펴볼 수 있습니다.</p></div>`:''}
  <div class="g2">
-  <div class="card"><div class="ch"><div><h2>현장별 현황</h2><p class="note" style="margin:2px 0 0">행을 누르면 그 현장만 봅니다</p></div><div class="leg"><span style="--c:var(--ok)">승인</span><span style="--c:var(--cond)">조건부</span></div></div>
+  <div class="card"><div class="ch"><div><h2>현장별 현황</h2><p class="note" style="margin:2px 0 0">행을 누르면 그 현장만 봅니다</p></div><div class="leg"><span style="--c:var(--tb)">승인</span><span style="--c:var(--tb2)">조건부</span></div></div>
    <div class="srow h"><span>현장</span><span>승인 품목</span><span class="r">진행</span><span class="r">검수</span><span class="r">부적합</span><span class="r">부적합률</span></div>
-   ${sd.map(x=>`<button class="srow" data-act="site" data-v="${esc(x.id)}"><span>${esc(x.n)}</span><span class="sb" title="승인 ${x.a}, 조건부 ${x.c}"><i style="width:${x.a/smx*100}%;background:var(--ok)"></i><i style="width:${x.c/smx*100}%;background:var(--cond)"></i></span><span class="r num" data-l="진행">${x.p}</span><span class="r num" data-l="검수">${x.r}</span><span class="r num" data-l="부적합" style="color:${x.g?'var(--ng)':'inherit'}">${x.g}</span><span class="r num" data-l="부적합률">${x.r?(x.g/x.r*100).toFixed(1):'0.0'}%</span></button>`).join('')}
+   ${sd.map(x=>`<button class="srow" data-act="site" data-v="${esc(x.id)}"><span>${esc(x.n)}</span><span class="sb" title="승인 ${x.a}, 조건부 ${x.c}"><i style="width:${x.a/smx*100}%;background:var(--tb)"></i><i style="width:${x.c/smx*100}%;background:var(--tb2)"></i></span><span class="r num" data-l="진행">${x.p}</span><span class="r num" data-l="검수">${x.r}</span><span class="r num" data-l="부적합" style="color:${x.g?'var(--ng)':'inherit'}">${x.g}</span><span class="r num" data-l="부적합률">${x.r?(x.g/x.r*100).toFixed(1):'0.0'}%</span></button>`).join('')}
    <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:8px">${fold('d-trade',`<h3>공종별 승인 품목</h3><span class="fnote">${Object.keys(td).length}개 공종 · ${mats.length}품목</span>`,
    tdat.length?`<div class="fun">${tdat.map(([t,n])=>`<div class="fr" style="--c:var(--ink)"><span style="font-size:13px">${esc(t)}</span><div class="bt"><i style="width:${n/tmx*100}%"></i></div><b>${n}</b></div>`).join('')}</div>`:'<p class="note">승인된 자재가 아직 없습니다</p>')}</div>
   </div>
@@ -226,7 +271,7 @@ function reqView(){
 function rtb(){const q=A.q.trim().toLowerCase(),mine=new Set(todoSubs().map(s=>s.id));
  const stg=A.rstage?A.rstage.split(','):null,rows=vis().filter(x=>(stg?stg.includes(x.stage):A.rf==='all'||(A.rf==='act'?!['done','cond'].includes(x.stage):A.rf==='fin'?['done','cond'].includes(x.stage):A.rf==='mine'?mine.has(x.id):x.stage===A.rf))&&(!q||[x.no,x.mat,x.vendor,sname(x.site),x.trade,x.spec].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
  $('#rtb').innerHTML=rows.length?rows.map(x=>{const it=x.ai?.items||[],ok=it.filter(a=>a.status==='적합').length;
-  return`<tr class="ck" data-act="open" data-v="${esc(x.id)}"><td class="id">${esc(x.no||x.id)}</td><td><b style="font-weight:500">${esc(x.mat)}</b>${x.spec?`<br><small style="color:var(--mut)">${esc(x.spec)}</small>`:''}</td><td>${esc(x.vendor)}</td><td>${esc(sname(x.site))}<br><small style="color:var(--mut)">${esc(x.trade)}</small></td><td class="num">${x.rev||1}차</td><td>${x.stage==='req'?`<span style="color:var(--${x.deadline&&x.deadline<today()?'ng':'mut'})">기한 ${esc(x.deadline||'-')}</span>`:x.ai?`<span class="sc" style="--c:var(--${x.ai.verdict==='적합'?'ok':'cond'})"><span class="bt"><i style="width:${it.length?ok/it.length*100:0}%"></i></span><span class="num">${ok}/${it.length}</span></span>`:'<span style="color:var(--mut)">검토 전</span>'}</td><td>${pill(x.stage)}</td><td class="r num">${x.updatedAt?fd(x.updatedAt):''}</td></tr>`}).join(''):`<tr><td colspan="8" class="empty">조건에 맞는 요청이 없습니다</td></tr>`}
+  return`<tr class="ck" data-act="open" data-v="${esc(x.id)}"><td class="id">${esc(x.no||x.id)}</td><td><b style="font-weight:500">${esc(x.mat)}</b>${x.spec?`<br><small style="color:var(--mut)">${esc(x.spec)}</small>`:''}</td><td>${esc(x.vendor)}</td><td>${esc(sname(x.site))}<br><small style="color:var(--mut)">${esc(x.trade)}</small></td><td class="num">${x.rev||1}차</td><td>${x.stage==='req'?`<span style="color:var(--${x.deadline&&x.deadline<today()?'ng':'mut'})">기한 ${esc(x.deadline||'-')}</span>`:x.ai?`<span class="sc" style="--c:var(--${x.ai.verdict==='적합'?'tb':'tr'})"><span class="bt"><i style="width:${it.length?ok/it.length*100:0}%"></i></span><span class="num">${ok}/${it.length}</span></span>`:'<span style="color:var(--mut)">검토 전</span>'}</td><td>${pill(x.stage)}</td><td class="r num">${x.updatedAt?fd(x.updatedAt):''}</td></tr>`}).join(''):`<tr><td colspan="8" class="empty">조건에 맞는 요청이 없습니다</td></tr>`}
 
 /* ---------- 파일 처리 ---------- */
 const LIB={};const load=src=>LIB[src]||(LIB[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete LIB[src];rej(new Error('lib'))};document.head.append(s)}));
@@ -288,9 +333,9 @@ ${imgNames.length?`\n[첨부 이미지 순서]\n${imgNames.map((n,i)=>`${i+1}) $
  return ai;
 }
 function aiCard(ai){if(!ai)return'';const it=ai.items||[],ok=it.filter(a=>a.status==='적합').length;
- return`<div class="score"><b style="color:var(--${ai.verdict==='적합'?'ok':'cond'})">${ok}/${it.length}</b><span>${esc(ai.verdict)} · ${ai.at?ft(ai.at):''}</span></div>${ai.summary?`<p style="margin:0 0 10px;font-size:15px">${esc(ai.summary)}</p>`:''}
- <ul class="chk">${it.map(a=>`<li style="--c:var(--${AIC[a.status]||'in'})"><span class="m">${a.status==='적합'?'✓':'!'}</span><span>${esc(a.k)}</span><span class="t"><b>${esc(a.status)}</b>${esc(a.note)}${a.file?`<small>${esc(a.file)}</small>`:''}</span></li>`).join('')}</ul>
- ${ai.tests?.length?`<div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th>시험항목</th><th>기준</th><th>시험값</th><th>판정</th></tr></thead><tbody>${ai.tests.map(t=>`<tr><td>${esc(t.item)}</td><td>${esc(t.spec)}</td><td>${esc(t.result)}</td><td><span class="pill" style="--c:var(--${AIC[t.status]||'in'})">${esc(t.status)}</span></td></tr>`).join('')}</tbody></table></div>`:''}
+ return`<div class="score"><b style="color:var(--${ai.verdict==='적합'?'tb':'tr'})">${ok}/${it.length}</b><span>${esc(ai.verdict)} · ${ai.at?ft(ai.at):''}</span></div>${ai.summary?`<p style="margin:0 0 10px;font-size:15px">${esc(ai.summary)}</p>`:''}
+ <ul class="chk">${it.map(a=>`<li style="${cv(AIC[a.status]||'ty')}"><span class="m">${a.status==='적합'?'✓':'!'}</span><span>${esc(a.k)}</span><span class="t"><b>${esc(a.status)}</b>${esc(a.note)}${a.file?`<small>${esc(a.file)}</small>`:''}</span></li>`).join('')}</ul>
+ ${ai.tests?.length?`<div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th>시험항목</th><th>기준</th><th>시험값</th><th>판정</th></tr></thead><tbody>${ai.tests.map(t=>`<tr><td>${esc(t.item)}</td><td>${esc(t.spec)}</td><td>${esc(t.result)}</td><td><span class="pill" style="${cv(AIC[t.status]||'ty')}">${esc(t.status)}</span></td></tr>`).join('')}</tbody></table></div>`:''}
  <p class="note" style="margin-top:10px">AI 1차 검토는 참고용입니다. 최종 판단은 원청 검토와 감리 결재로 합니다.</p>`}
 
 /* ---------- 서류 제출 ---------- */
@@ -298,24 +343,30 @@ function submitView(){
  if(!canSubmit())return paint(center('제출 권한이 없습니다','협력업체 또는 원청 작성자만 서류를 올릴 수 있습니다.'),'nosub');
  const m=mem(),vend=m.role==='vendor';if(!vend)return submitViewW();
  const L=vis().filter(s=>['req','fix'].includes(s.stage)),done=vis().filter(s=>!['req','fix'].includes(s.stage)&&s.items?.length);
- const by={};for(const s of L)(by[s.trade]=by[s.trade]||[]).push(s);
- const order=[...trades(),...Object.keys(by).filter(t=>!trades().includes(t))].filter(t=>by[t]);
- paint(`<div class="ph"><div><h1>승인서류 제출 <small class="note" style="font-size:15px">업체 화면</small></h1><p class="lead">공종별로 자재업체마다 한 건씩 제출합니다. 자재 등록에서 입력한 자재가 자재업체 단위로 묶여 있습니다</p></div><a class="btn" href="#items">자재 등록으로</a></div>
+ /* 업체 화면: 공종별로 묶은 표. 한 줄 = 자재업체 한 곳의 제출 건. 보완 요청이 먼저, 그다음 기한 순 */
+ const tOrd=t=>{const i=trades().indexOf(t);return i<0?999:i};
+ const rows=L.sort((a,b)=>tOrd(a.trade)-tOrd(b.trade)||String(a.trade).localeCompare(String(b.trade),'ko')||(a.stage==='fix'?0:1)-(b.stage==='fix'?0:1)||(a.deadline||'9').localeCompare(b.deadline||'9'));
+ const nfix=rows.filter(s=>s.stage==='fix').length,over=rows.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()).length;
+ const tr=(s,i)=>{const o=s.stage==='req'&&s.deadline&&s.deadline<today(),gh=i===0||rows[i-1].trade!==s.trade?`<tr class="tgrp"><td colspan="6">${esc(s.trade)} <small>${rows.filter(x=>x.trade===s.trade).length}건</small></td></tr>`:'';
+  return gh+`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td data-l="자재업체"><b style="font-weight:500">${esc(s.maker||s.mat)}</b>${s.makerContact?`<br><small style="color:var(--mut)">${esc(s.makerContact)} ${esc(s.makerPhone||'')}</small>`:''}</td>
+  <td data-l="자재 · 규격">${(s.items?.length?s.items:[{kind:s.mat,specIn:s.spec}]).map(i=>`${esc(i.kind||'')}${i.specIn?` <small style="color:var(--mut)">${esc(i.specIn)}</small>`:''}`).join('<br>')}</td>
+  <td data-l="현장">${esc(sname(s.site))}</td>
+  <td data-l="상태">${pill(s.stage)}${s.stage==='fix'&&s.fixNote?`<br><small style="color:var(--tr)">${esc(s.fixNote)}</small>`:''}</td>
+  <td class="r num" data-l="기한" style="color:var(--${o?'tr':'ink'})">${esc(s.deadline||'-')}${o?' 지남':''}</td>
+  <td class="r">${canAct(s)?`<span class="btn sm pri">${s.stage==='fix'?'보완 서류 올리기':'서류 올리기'}</span>`:''}</td></tr>`};
+ paint(`<div class="ph"><div><h1>승인서류 제출 <small class="note" style="font-size:15px">업체 화면</small></h1><p class="lead">공종별로 자재업체마다 한 줄씩 제출합니다. 줄을 누르면 서류를 올리는 창이 열립니다</p></div><a class="btn" href="#items">자재 등록으로</a></div>
  ${A.assets?'':'<div class="warn" style="margin-bottom:14px">이 계정에는 파일 저장 권한이 없습니다. 관리자에게 공유 권한(직원은 기여자, 외부 업체는 편집자)을 요청해 주세요.</div>'}
- ${order.length?order.map(t=>`<h3>${esc(t)} <small>${by[t].length}건</small></h3><div class="mgrid">${by[t].sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9')).map(s=>{const over=s.stage==='req'&&s.deadline&&s.deadline<today();return`<button class="card mcard" data-act="open" data-v="${esc(s.id)}"><div class="rowx" style="justify-content:space-between"><b class="mk2">${esc(s.maker||s.mat)}</b>${pill(s.stage)}</div>
-   <small class="note">${vend?'':esc(s.vendor)+' · '}${esc(sname(s.site))}${s.makerContact?` · ${esc(s.makerContact)} ${esc(s.makerPhone||'')}`:''}</small>
-   <ul class="mini">${(s.items?.length?s.items:[{kind:s.mat,specIn:s.spec}]).map(i=>`<li><span>${esc(i.kind)}</span><span class="note" style="margin:0">${esc(i.specIn||'')}</span></li>`).join('')}</ul>
-   ${s.stage==='fix'&&s.fixNote?`<p class="warn" style="margin:8px 0 0">${esc(s.fixNote)}</p>`:''}
-   <div class="rowx" style="justify-content:space-between;margin-top:10px"><span class="note" style="margin:0;color:var(--${over?'ng':'mut'})">기한 ${esc(s.deadline||'-')}${over?' 지남':''}</span>${canAct(s)?`<span class="btn sm pri">${s.stage==='fix'?'보완 서류 올리기':'서류 올리기'}</span>`:''}</div></button>`}).join('')}</div>`).join('')
+ ${rows.length?`<div class="tw"><div class="tbar"><h2 class="tbh">제출할 서류 <small class="note">${rows.length}건${nfix?` · 보완 필요 ${nfix}건`:''}${over?` · 기한 지남 ${over}건`:''}</small></h2></div>
+ <table class="tbl stack"><thead><tr><th>자재업체</th><th>자재 · 규격</th><th>현장</th><th>상태</th><th class="r">기한</th><th></th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div>`
  :`<div class="card empty"><b>제출할 건이 없습니다</b><p class="note">자재 등록 메뉴에서 공종별 자재를 입력하면 자재업체 단위로 제출 건이 생깁니다</p></div>`}
- ${done.length?`<div style="margin-top:22px">${fold('sv-done',`<h3>제출 완료 <small>${done.length}건 · 진행 상황은 공급원승인 현황에서 봅니다</small></h3>`,`<div class="tw"><table class="tbl stack"><thead><tr><th>공종</th><th>자재업체</th><th>자재</th><th>상태</th></tr></thead><tbody>${done.map(s=>`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td>${esc(s.trade)}</td><td>${esc(s.maker||'')}</td><td>${esc(s.mat)}</td><td>${pill(s.stage)}</td></tr>`).join('')}</tbody></table></div>`)}</div>`:''}`,'submit');
+ ${done.length?`<div style="margin-top:22px">${fold('sv-done',`<h3>제출 완료 <small>${done.length}건 · 진행 상황은 공급원승인 현황에서 봅니다</small></h3>`,`<div class="tw"><table class="tbl stack"><thead><tr><th>공종</th><th>자재업체</th><th>자재</th><th>상태</th></tr></thead><tbody>${done.map(s=>`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td data-l="공종">${esc(s.trade)}</td><td data-l="자재업체">${esc(s.maker||'')}</td><td data-l="자재">${esc(s.mat)}</td><td data-l="상태">${pill(s.stage)}</td></tr>`).join('')}</tbody></table></div>`)}</div>`:''}`,'submit');
 }
 /* 원청용 서류 제출 화면: 업체별 제출 대기·기한 지남·보완 요청을 보고, 제출 요청 메일을 다시 보내거나 대신 올립니다 */
 function submitViewW(){
  const all=vis(),L=all.filter(s=>['req','fix'].includes(s.stage)),over=L.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()),fix=L.filter(s=>s.stage==='fix'),sent=all.filter(s=>!['req','fix'].includes(s.stage));
  const byV={};for(const s of L)(byV[s.vendor]=byV[s.vendor]||[]).push(s);const vs=Object.keys(byV).sort((a,b)=>a.localeCompare(b,'ko'));
  paint(`<div class="ph"><div><h1>승인서류 제출 현황 <small class="note" style="font-size:15px">원청 화면</small></h1><p class="lead">업체가 공종·자재업체별로 내야 할 서류의 제출 상태입니다. 기한이 지난 건은 빨간색으로 보입니다. 업체에게서 서류를 따로 받았다면 원청이 대신 올릴 수 있습니다</p></div><a class="btn" href="#approvals">공급원승인 현황으로</a></div>
- <div class="kpis"><div class="k hot"><span style="--c:var(--acc)">업체 제출 대기</span><b>${L.length-fix.length}</b><small>기한 지남 ${over.length}건</small></div><div class="k"><span style="--c:var(--ng)">보완 요청 중</span><b>${fix.length}</b><small>업체 재제출 대기</small></div><div class="k"><span style="--c:var(--ok)">제출 완료</span><b>${sent.length}</b><small>AI 1차 검토 이후 단계</small></div></div>
+ <div class="kpis"><div class="k hot"><span style="--c:var(--ty)">업체 제출 대기</span><b>${L.length-fix.length}</b><small>기한 지남 ${over.length}건</small></div><div class="k"><span style="--c:var(--tr)">보완 요청 중</span><b>${fix.length}</b><small>업체 재제출 대기</small></div><div class="k"><span style="--c:var(--tb)">제출 완료</span><b>${sent.length}</b><small>AI 1차 검토 이후 단계</small></div></div>
  ${vs.length?vs.map(v=>{const rows=byV[v].sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9')),n=new Set(mailable(A.vendors.find(x=>x.name===v)).map(x=>x.email)).size,last=Math.max(0,...rows.map(s=>s.remindAt||0));
   return`<div class="card vgroup"><div class="ch"><div><h2>${esc(v)} <small class="note">${rows.length}건</small></h2><p class="note" style="margin:2px 0 0">메일 받을 담당자 ${n}명${last?` · 마지막 요청 메일 ${esc(ft(last))}`:''}</p></div>${A.mcp&&isW()?`<button class="btn sm" data-act="remind" data-v="${esc(v)}">제출 요청 메일 다시 보내기</button>`:''}</div>
   <div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>공종</th><th>자재업체</th><th>자재</th><th>구분</th><th class="r">기한</th><th></th></tr></thead><tbody>${rows.map(s=>{const o=s.stage==='req'&&s.deadline&&s.deadline<today();return`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td>${esc(s.trade)}</td><td>${esc(s.maker||'-')}</td><td>${esc(s.mat)}</td><td>${pill(s.stage)}${s.stage==='fix'&&s.fixNote?`<br><small class="note">${esc(s.fixNote.slice(0,40))}</small>`:''}</td><td class="r num" style="color:var(--${o?'ng':'ink'})">${esc(s.deadline||'-')}${o?' 지남':''}</td><td class="r">${canAct(s)?'<span class="btn sm">대신 올리기</span>':''}</td></tr>`}).join('')}</tbody></table></div></div>`}).join('')
@@ -327,7 +378,7 @@ async function remindVendor(vname,b){const vv=A.vendors.find(x=>x.name===vname),
  const to=[...new Set([...mailable(vv).map(x=>x.email),...cs.map(c=>c.email).filter(e=>EMAIL.test(e||''))])];
  if(!to.length)return toast('메일 받을 담당자가 없습니다. 업체정보·담당자에서 이메일을 넣어 주세요');
  b.disabled=true;
- try{await A.mcp.send({to,subject:`[${A.cfg.company}] 자재공급원 승인서류 제출 요청 (${L.length}건)`,body:`${vname} 담당자님께,\n\n아래 자재공급원 승인서류 제출을 요청드립니다.\n\n${L.map(s=>`- ${sname(s.site)} · ${s.trade} · 자재업체 ${s.maker||'-'} (${s.mat}) · ${s.stage==='fix'?'보완 요청: '+(s.fixNote||''):'기한 '+(s.deadline||'-')}`).join('\n')}\n\n건설자재ON의 승인서류 제출 메뉴에서 올려 주세요.\n${SITE_URL}\n\n${A.cfg.company}`});
+ try{await A.mcp.send({to,subject:`[${A.cfg.company}] 자재공급원 승인서류 제출 요청 (${L.length}건)`,body:`${vname} 담당자님께,\n\n아래 자재공급원 승인서류 제출을 요청드립니다.\n\n${L.map(s=>`- ${sname(s.site)} · ${s.trade} · 자재업체 ${s.maker||'-'} (${s.mat}) · ${s.stage==='fix'?'보완 요청: '+(s.fixNote||''):'기한 '+(s.deadline||'-')}`).join('\n')}\n\n건설자재ON의 승인서류 제출 메뉴에서 올려 주세요.\n${SITE_URL}#submit\n\n${A.cfg.company}`});
   for(const s of L)await docRef('subs',s.id).update({remindAt:T(),hist:[...(s.hist||[]),H('remind',`제출 요청 메일 발송 (${to.length}명)`)]});
   toast(`${to.length}명에게 제출 요청 메일을 보냈습니다`+MAILNOTE())}catch(e){toast(mailErr(e))}b.disabled=false}
 function flist(){const e=$('#flist');if(!e)return;e.innerHTML=A.files.map((f,i)=>`<li><span>${esc(f.name)}</span><span class="rowx"><em>${(f.size/1024/1024).toFixed(1)}MB</em><button class="x2 lk" data-act="rmf" data-v="${i}" aria-label="빼기" style="text-decoration:none;color:var(--mut);min-width:32px;min-height:32px">×</button></span></li>`).join('')+(A.skipped.length?`<li style="color:var(--ng)"><span>저장하지 않는 파일: ${esc(A.skipped.join(', '))}</span></li>`:'')}
@@ -427,30 +478,30 @@ function matView(){
  const tOrd=t=>{const i=trades().indexOf(t);return i<0?999:i};
  const last=m=>{const r=reqs(m);return r[r.length-1]};
  const vk=Object.keys(byV).sort((a,b)=>a.localeCompare(b,'ko'));
- const lg=`<div class="mlegend"><span><i class="acc"></i>승인됨 (반입 계획 전)</span><span><i class="plan"></i>반입 예정</span><span><i class="in"></i>반입됨 · 송장 검증 중</span>${vk.length>1?foldAll('mv-'):''}</div>`;
+ const lg=`<div class="mlegend">${tlegend()}${vk.length>1?foldAll('mv-'):''}</div>`;
  /* 업체마다 접어 두고 제목 줄에 공종과 상태 개수만 보여 줌. 업체가 하나뿐이거나 찾는 중이면 열어 둠 */
  const vsum=L=>{const n=st=>L.filter(m=>{const r=reqs(m);return st==='in'?r.some(q=>q.stage==='inv'):st==='plan'?!r.some(q=>q.stage==='inv')&&r.some(q=>q.stage==='plan'):!r.some(q=>['inv','plan'].includes(q.stage))}).length;
-  return[['in','송장 검증','var(--in)'],['plan','반입 예정','#ffd60a'],['acc','반입 계획 전','var(--acc)']].map(([k,l,c])=>{const x=n(k);return x?`<span class="vst" style="--c:${c}">${l} ${x}</span>`:''}).join('')};
+  return[['in','송장 검증','var(--tg)'],['plan','반입 예정','var(--ty)'],['acc','반입 계획 전','var(--line)']].map(([k,l,c])=>{const x=n(k);return x?`<span class="vst" style="--c:${c}">${l} ${x}</span>`:''}).join('')};
  paint(`<div class="ph"><div><h1>승인현황 <small class="note" style="font-size:15px">반입 가능 자재</small></h1><p class="lead">${R()==='vendor'?'우리 회사가 승인받은 자재가 공종별로 자동으로 들어옵니다. ':'감리 승인(조건부 포함)을 받은 자재가 업체별·공종별로 자동으로 들어옵니다. '}이 목록에 있는 자재만 현장반입이 가능합니다.</p></div>${A.dl?'<button class="btn" data-act="xlmat">엑셀 내려받기</button>':''}</div>
  ${pipe2()}
  <div class="bar"><input id="mq" type="search" placeholder="자재, 업체, 자재업체, 규격으로 찾기" value="${esc(A.mq||'')}"></div>${lg}
  ${vk.length?vk.map(v=>{const ts=Object.keys(byV[v]).sort((a,b)=>tOrd(a)-tOrd(b)),L=Object.values(byV[v]).flat();return`<div class="card vgroup">${fold('mv-'+v+(q?'-q':''),`<h2>${esc(v)} <small class="note">${L.length}종</small></h2><span class="fnote">${ts.map(esc).join(' · ')}</span>${vsum(L)}`,
   ts.map(t=>`<h4 class="tg">${esc(t)}</h4><div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>자재</th><th>승인 규격</th><th>자재업체</th>${A.site==='all'?'<th>현장</th>':''}<th>승인</th><th class="r">반입</th><th>최근 검수</th><th class="r">상태</th></tr></thead><tbody>
-  ${byV[v][t].map(m=>{const l=last(m);return`<tr class="ck" data-act="openm" data-v="${esc(m.id)}"><td><b style="font-weight:500">${esc(m.name)}</b>${m.cond?`<br><small style="color:var(--cond)">조건: ${esc(m.cond)}</small>`:''}</td><td>${esc(m.spec||'-')}</td><td>${esc(m.maker||m.vendor)}</td>${A.site==='all'?`<td>${esc(sname(m.site))}</td>`:''}<td><span class="pill" style="--c:var(--${m.appr==='조건부'?'cond':'ok'})">${m.appr==='조건부'?'조건부':'승인'}</span></td><td class="r num">${reqs(m).length}건</td><td>${l?ipill(l.stage):'<span class="note" style="margin:0">반입 전</span>'}</td><td class="r">${mbtn(m)}</td></tr>`}).join('')}
+  ${byV[v][t].map(m=>{const l=last(m);return`<tr class="ck" data-act="openm" data-v="${esc(m.id)}"><td><b style="font-weight:500">${esc(m.name)}</b>${m.cond?`<br><small style="color:var(--mut)">조건: ${esc(m.cond)}</small>`:''}</td><td>${esc(m.spec||'-')}</td><td>${esc(m.maker||m.vendor)}</td>${A.site==='all'?`<td>${esc(sname(m.site))}</td>`:''}<td>${tpill(m.appr==='조건부'?'조건부 승인':'승인','tb')}</td><td class="r num">${reqs(m).length}건</td><td>${l?ipill(l.stage):'<span class="note" style="margin:0">반입 전</span>'}</td><td class="r">${mbtn(m)}</td></tr>`}).join('')}
   </tbody></table></div>`).join(''),{open:!!q||vk.length===1})}</div>`}).join(''):'<div class="card empty"><b>반입 가능한 자재가 없습니다</b><p class="note">공급원 승인에서 감리 승인이 끝난 자재가 여기에 자동으로 들어옵니다</p></div>'}`,'mat');
 }
 function mtb(){matView()}
-/* 주황: 승인만 됨(반입 등록) · 노랑: 반입 예정 · 파랑: 송장 검증 중 */
+/* 노랑: 반입 예정 · 초록: 송장 검증 중 · 반입 등록은 상태색 없는 버튼 */
 function mbtn(m){const rs=reqs(m),pl=rs.filter(q=>q.stage==='plan').sort((a,b)=>a.date.localeCompare(b.date)),iv=rs.filter(q=>q.stage==='inv');
- if(iv.length)return`<span class="mst in">송장 검증 ${esc(md(iv[0].date))}${iv[0].qty?' · '+esc(iv[0].qty):''}</span>`;
+ if(iv.length)return`<span class="mst g">송장 검증 ${esc(md(iv[0].date))}${iv[0].qty?' · '+esc(iv[0].qty):''}</span>`;
  if(pl.length)return`<span class="mst plan">반입 예정 ${esc(md(pl[0].date))}${pl[0].qty?' · '+esc(pl[0].qty):''}${pl.length>1?` 외 ${pl.length-1}건`:''}</span>`;
- return canStart(m)?'<span class="mst acc">반입 등록</span>':'<span class="mst">승인</span>'}
+ return canStart(m)?'<span class="btn sm">반입 등록</span>':'<span class="mst">승인</span>'}
 const md=d=>{const x=String(d||'').split('-');return x.length===3?`${+x[1]}/${+x[2]}`:d};
 
 /* ---------- 검수 카드 ---------- */
-function aiMini(ai,label){if(!ai)return'';const c=ai.verdict==='적합'?'ok':ai.verdict==='부적합'?'ng':'in';
- return`<div class="aimini"><div class="rowx"><b>${label}</b><span class="pill" style="--c:var(--${c})">AI ${esc(ai.verdict)}</span><small class="note" style="margin:0">${ai.at?ft(ai.at):''}</small></div>${ai.summary?`<p style="margin:6px 0">${esc(ai.summary)}</p>`:''}
- <ul class="chk">${(ai.checks||[]).map(x=>`<li style="--c:var(--${AIC[x.status]||'in'})"><span class="m">${x.status==='적합'?'✓':'!'}</span><span>${esc(x.k)}</span><span class="t"><b>${esc(x.status)}</b>${esc(x.note)}</span></li>`).join('')}</ul>
+function aiMini(ai,label){if(!ai)return'';const c=aic(ai.verdict);
+ return`<div class="aimini"><div class="rowx"><b>${label}</b>${tpill('AI '+esc(ai.verdict),c)}<small class="note" style="margin:0">${ai.at?ft(ai.at):''}</small></div>${ai.summary?`<p style="margin:6px 0">${esc(ai.summary)}</p>`:''}
+ <ul class="chk">${(ai.checks||[]).map(x=>`<li style="${cv(AIC[x.status]||'ty')}"><span class="m">${x.status==='적합'?'✓':'!'}</span><span>${esc(x.k)}</span><span class="t"><b>${esc(x.status)}</b>${esc(x.note)}</span></li>`).join('')}</ul>
  ${ai.extracted?.items?.length?`<p class="note" style="margin:8px 0 0">송장에서 읽은 내용: ${esc(ai.extracted.items.map(i=>[i.name,i.spec,i.qty].filter(Boolean).join(' ')).join(' / '))}${ai.extracted.site?' · 현장 '+esc(ai.extracted.site):''}</p>`:''}</div>`}
 const fileList=(L)=>(L||[]).length?`<ul class="files">${L.map(f=>`<li><button class="lk" data-act="getf" data-v="${esc(f.id)}" data-n="${esc(f.name)}">${esc(f.name)}</button><em>${f.at?ft(f.at):''}</em></li>`).join('')}</ul>`:'';
 const capThumbs=(L)=>(L||[]).length?`<div class="thumbs">${L.map(p=>`<figure class="thc"><button class="th" data-act="photo" data-v="${esc(p.id)}" aria-label="사진 크게 보기"><img data-fid="${esc(p.id)}" alt="" loading="lazy"></button>${p.cap?`<figcaption>${esc(p.cap)}</figcaption>`:''}</figure>`).join('')}</div>`:'';
@@ -470,7 +521,7 @@ function icard(m,q,full){
  ${can&&NEXT[q.stage]?`<div class="nextstep"><b>지금 할 일</b> ${esc(NEXT[q.stage])}</div>`:''}${q.note?`<p class="note" style="margin:0 0 8px">${esc(q.note)}</p>`:''}${busy?`<div class="hint">${esc(A.ibmsg||'처리 중')}</div>`:''}`;
  // 반입 계획 (노랑)
  if(q.stage==='plan'){const cp=isW()||isOwnV(m);h+=`<div class="isec plansec"><h4>반입 계획</h4><div class="meta" style="margin:0"><div><span>반입 예정일</span><b>${esc(q.date)}</b></div><div><span>반입 수량</span><b>${esc(q.qty||'-')}</b></div>${q.loc?`<div><span>검수 위치</span>${esc(q.loc)}</div>`:''}</div><p class="note" style="margin:8px 0 0">반입일(${esc(md(q.date))})이 되면 자동으로 송장 검증 단계로 넘어갑니다</p>${cp?`<div class="rowx" style="margin-top:8px">${B('plancancel',A.conf==='pc'+q.id?'한 번 더 누르면 취소':'계획 취소','ng')}</div>`:''}</div>`}
- // 반입일 송장 검증 (파랑) + 하역·포장 사진
+ // 반입일 송장 검증 (초록) + 하역·포장 사진
  if(k>=1||ng&&((q.invFiles||[]).length||(q.packPhotos||[]).length)){h+=isx(1,`반입일 송장 검증 <small class="note">송장 ${(q.invFiles||[]).length}건 · 하역·포장 사진 ${(q.packPhotos||[]).length}장${q.invAI?' · 송장 AI '+esc(q.invAI.verdict):''}${q.packAI?' · 포장 AI '+esc(q.packAI.verdict):''}</small>`,`${fileList(q.invFiles)}${capThumbs(q.packPhotos)}${aiMini(q.invAI,'송장 AI 검증')}${aiMini(q.packAI,'하역·포장 AI 검증')}
  ${q.stage==='inv'&&can?`<div class="upgrid"><div><span class="lb">① 송장 (PDF·사진)</span><div class="rowx">${up('inv',q.invFiles?.length?'송장 더 올리기':'송장 올리기')}</div></div><div><span class="lb">② 하역·포장 사진</span><div class="rowx">${up('pack')}</div></div></div>
   ${(q.invFiles?.length||q.packPhotos?.length)&&A.sample?`<div class="rowx" style="margin-top:8px">${B('allai',q.invAI||q.packAI?'AI 다시 검증':'AI 검증 (송장 + 하역·포장)')}</div>`:''}<small class="help">송장은 규격별 수량이 보이게, 사진은 하역 장면·포장 상태·제품 표시(라벨·KS 마크)가 보이게 올립니다. AI가 승인 자재·업체·현장과 포장 상태를 함께 확인합니다</small>
@@ -493,7 +544,7 @@ function icard(m,q,full){
 }
 /* fk가 있으면(자재 상세 창) 제목 줄만 보이게 접을 수 있게 만듦: fk={k:키, open:처음에 열지} */
 function newInForm(list,fixed,fk){const ms=list.filter(canStart);if(!ms.length)return'';
- const body=`<p class="note">승인된 자재만 고를 수 있습니다. 반입일 최소 하루 전에 일자와 수량을 입력하면 '반입 예정'(노랑)으로 바뀌고, 반입일이 되면 송장 검증 단계(파랑)로 넘어갑니다</p><div class="fg">
+ const body=`<p class="note">승인된 자재만 고를 수 있습니다. 반입일 최소 하루 전에 일자와 수량을 입력하면 '반입 예정'(노랑)으로 바뀌고, 반입일이 되면 송장 검증 단계(초록)로 넘어갑니다</p><div class="fg">
  ${fixed?`<input type="hidden" id="n-mat" value="${esc(fixed.id)}">`:`<div class="w"><label for="n-mat">승인 자재</label><select id="n-mat">${ms.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} ${esc(m.spec||'')} · ${esc(m.maker||m.vendor)}${A.site==='all'?' · '+esc(sname(m.site)):''}</option>`).join('')}</select></div>`}
  <div><label for="n-date">반입 예정일</label><input id="n-date" type="date" min="${tmrw()}" value="${tmrw()}"></div>
  <div><label for="n-qty">반입 수량</label><input id="n-qty" placeholder="예: 1 ton, 120 m³"></div>
@@ -503,7 +554,7 @@ function newInForm(list,fixed,fk){const ms=list.filter(canStart);if(!ms.length)r
  return`<div class="card plancard">${fk?fold(fk.k,'<h2>반입 계획 등록</h2>',body,{open:fk.open}):'<h2>반입 계획 등록</h2>'+body}</div>`}
 function matSheet(m){
  const rs=[...reqs(m)].reverse();
- $('#sheet').innerHTML=`<div class="sh"><div><span class="id">${esc(sname(m.site))} · ${esc(m.trade)}</span><h2 style="font-size:24px;margin-top:4px">${esc(m.name)}</h2><div style="margin-top:6px"><span class="pill" style="--c:var(--${m.appr==='조건부'?'cond':'ok'})">${m.appr==='조건부'?'감리 조건부 승인':'감리 승인'}</span></div></div><button class="x" data-act="close" aria-label="닫기">×</button></div>
+ $('#sheet').innerHTML=`<div class="sh"><div><span class="id">${esc(sname(m.site))} · ${esc(m.trade)}</span><h2 style="font-size:24px;margin-top:4px">${esc(m.name)}</h2><div style="margin-top:6px">${tpill(m.appr==='조건부'?'감리 조건부 승인':'감리 승인','tb')}</div></div><button class="x" data-act="close" aria-label="닫기">×</button></div>
  <div class="meta"><div><span>협력업체</span>${esc(m.vendor)}</div><div><span>자재업체</span>${esc(m.maker||m.vendor)}</div><div><span>승인 규격 (반입자재)</span>${esc(m.spec||'-')}</div><div><span>설계·시방 기준</span>${esc(m.specDesign||'-')}</div><div><span>승인일</span>${m.approvedAt?fy(m.approvedAt):''}</div><div><span>승인 요청</span>${m.subId&&A.subs.some(s=>s.id===m.subId)?`<button class="lk" data-act="open" data-v="${esc(m.subId)}">${esc(m.subId)}</button>`:'-'}</div>${m.cond?`<div style="grid-column:1/-1"><span>승인 조건</span>${esc(m.cond)}</div>`:''}</div>
  ${newInForm([m],m,{k:'nin-'+m.id,open:!rs.length})}
  <h3>반입 검수 <small>${rs.length}건</small></h3>${rs.length?rs.map(q=>icard(m,q,true)).join(''):'<p class="note">아직 반입 기록이 없습니다</p>'}`;
@@ -636,29 +687,28 @@ const svBlank=()=>({name:'',title:'분야별 감리원',field:'',email:'',phone:
 const supvOf=site=>A.supv.find(x=>x.id===site)||null;
 const svFrom=site=>{const d=supvOf(site)||{};return{site,projectName:d.projectName||'',agentName:d.agentName||'',agentTitle:d.agentTitle||'현장대리인',company:d.company||'',tel:d.tel||'',members:(d.members?.length?d.members:[svBlank()]).map(m=>({...svBlank(),...m}))}};
 const canSv=()=>['admin','writer','qa','pm','sup'].includes(R());
+/* 감리단·현장 정보: 위에는 현장별 입력 현황 행, 아래는 고른 현장의 작성창 */
 function supvView(){
  const ss=mySites();if(!ss.length)return paint(center('현장이 없습니다','관리 화면에서 현장을 먼저 넣어 주세요.'),'sv');
  const site=A.sf?.site&&ss.some(s=>s.id===A.sf.site)?A.sf.site:(A.site!=='all'&&ss.some(s=>s.id===A.site)?A.site:ss[0].id);
  if(!A.sf||A.sf.site!==site)A.sf=svFrom(site);const f=A.sf,ro=canSv()?'':'readonly';
+ const srow=s=>{const x=supvOf(s.id),ms=(x?.members||[]).filter(m=>m.name||m.email),ml=ms.filter(m=>(m.mailSub!==false||m.mailInsp!==false)&&EMAIL.test(m.email||'')).length,ok=!!(x?.projectName&&x?.agentName&&ms.length);
+  return`<tr class="ck${s.id===site?' on':''}" data-act="svsite" data-v="${esc(s.id)}"><td data-l="현장"><b style="font-weight:500">${esc(s.name)}</b></td><td data-l="공사명">${esc(x?.projectName||'-')}</td><td data-l="현장대리인">${esc(x?.agentName||'-')}${x?.agentTitle?` <small style="color:var(--mut)">${esc(x.agentTitle)}</small>`:''}</td><td data-l="감리회사">${esc(x?.company||'-')}</td><td class="r num" data-l="감리원">${ms.length}명</td><td class="r num" data-l="메일 받는 감리원">${ml}명</td><td data-l="입력">${tpill(ok?'입력됨':'입력 전',ok?'tb':'ty')}</td></tr>`};
  paint(`<div class="ph"><div><h1>감리단·현장 정보</h1><p class="lead">현장별 공사명, 현장대리인, 감리원 연락처를 넣습니다. 감리 제출 서류에 이름이 들어가고, 체크한 감리원에게 메일이 자동으로 갑니다</p></div></div>
- ${ss.length>1?`<div class="seg" style="margin-bottom:16px">${ss.map(s=>`<button data-act="svsite" data-v="${esc(s.id)}" aria-selected="${s.id===site}">${esc(s.name)}</button>`).join('')}</div>`:''}
- <div class="up" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)">
- <div><div class="card" style="margin-bottom:16px"><h2>내 서명(도장)</h2><p class="note">올려 두면 내가 처리한 결재와 검수 서류의 서명란에 자동으로 찍힙니다</p>
-  <div class="rowx">${myStamp(A.uid)?.fid?`<img class="stamp-prev" data-fid="${esc(myStamp(A.uid).fid)}" alt="내 서명">`:'<span class="note" style="margin:0">아직 서명이 없습니다</span>'}
-  ${R()==='sup'?`<select id="st-t" aria-label="감리 직책" style="width:auto"><option ${myStamp(A.uid)?.title!=='책임감리원'?'selected':''}>담당감리원</option><option ${myStamp(A.uid)?.title==='책임감리원'?'selected':''}>책임감리원</option></select>`:''}
-  <label class="cam"><input id="st-f" type="file" accept="image/png,image/jpeg,image/webp" hidden><span class="btn sm">${myStamp(A.uid)?.fid?'서명 바꾸기':'서명 올리기'}</span></label></div>
-  <small class="help">배경이 투명한 PNG 도장·서명 이미지가 가장 깔끔합니다. ${R()==='sup'?'감리원은 직책에 맞는 칸(담당감리원·책임감리원)에 찍힙니다. 사이트에서 직접 승인한 건에만 찍힙니다':'공급원 승인요청서의 작성·검토·승인 칸과 자재검수요청서의 담당자 칸에 쓰입니다'}</small></div>
- <div class="card"><h2>현장 정보</h2><div class="fg" style="margin-top:12px">
+ <div class="tw"><div class="tbar"><h2 class="tbh">현장 목록 <small class="note">${ss.length}곳 · 행을 누르면 아래 작성창에 열립니다</small></h2></div>
+ <table class="tbl stack"><thead><tr><th>현장</th><th>공사명</th><th>현장대리인</th><th>감리회사</th><th class="r">감리원</th><th class="r">메일 받는 감리원</th><th>입력</th></tr></thead><tbody>${ss.map(srow).join('')}</tbody></table></div>
+ <div class="card wform" id="sv-form"><div class="ch"><div><span class="wtag">작성창</span><h2>${esc(sname(site))}</h2>${ro?'<p class="note" style="margin:2px 0 0">이 화면을 고칠 권한이 없습니다. 볼 수만 있습니다</p>':''}</div></div>
+ <h4 class="wsec">현장 정보</h4><div class="fg">
   <div class="w"><label for="sv-pn">공사명</label><input id="sv-pn" value="${esc(f.projectName)}" ${ro} placeholder="예: 여의도 OO 오피스 신축공사"></div>
   <div><label for="sv-an">현장대리인</label><input id="sv-an" value="${esc(f.agentName)}" ${ro} placeholder="예: 최현우"></div>
   <div><label for="sv-at">직책</label><input id="sv-at" value="${esc(f.agentTitle)}" ${ro} placeholder="예: 현장소장"></div>
   <div class="w"><span class="lb">현장대리인 도장</span><div class="rowx">${supvOf(f.site)?.agentStamp?`<img class="stamp-prev" data-fid="${esc(supvOf(f.site).agentStamp)}" alt="현장대리인 도장">`:'<span class="note" style="margin:0">없음</span>'}${ro?'':`<label class="cam"><input id="ag-f" type="file" accept="image/png,image/jpeg,image/webp" hidden><span class="btn sm">${supvOf(f.site)?.agentStamp?'도장 바꾸기':'도장 올리기'}</span></label>`}</div><small class="help">자재검수요청서를 감리에 제출할 때 현장대리인 서명란에 찍힙니다. 현장대리인 본인 확인 후 올려 주세요</small></div>
- </div></div></div>
- <div class="card"><h2>감리단</h2><div class="fg" style="margin-top:12px">
+ </div>
+ <h4 class="wsec">감리단</h4><div class="fg">
   <div><label for="sv-co">감리회사</label><input id="sv-co" value="${esc(f.company)}" ${ro} placeholder="예: OO건축사사무소"></div>
   <div><label for="sv-tel">감리단 사무실 전화</label><input id="sv-tel" data-fmt="tel" inputmode="numeric" value="${esc(f.tel)}" ${ro} placeholder="숫자만"></div>
  </div>
- <h4 style="margin:18px 0 10px">감리원</h4><div class="rows">${f.members.map((m,i)=>`<div class="crow">
+ <h4 class="wsec">감리원</h4><div class="rows">${f.members.map((m,i)=>`<div class="crow">
   <input id="svm-${i}-name" data-srow="${i}|name" value="${esc(m.name)}" placeholder="이름" aria-label="이름" ${ro}>
   <select id="svm-${i}-title" data-srow="${i}|title" aria-label="직책" ${ro?'disabled':''}>${SVT.map(t=>`<option ${m.title===t?'selected':''}>${t}</option>`).join('')}</select>
   <input id="svm-${i}-email" data-srow="${i}|email" type="email" inputmode="email" value="${esc(m.email)}" placeholder="이메일" aria-label="이메일" class="${m.email&&!EMAIL.test(m.email)?'bad':''}" ${ro}>
@@ -670,7 +720,12 @@ function supvView(){
   ${ro?'':'<button class="btn sm" data-act="svadd">+ 감리원 추가</button>'}
   <small class="help">체크한 감리원에게 감리 결재 요청(공급원 승인)과 자재검수요청서가 첨부 파일과 함께 메일로 갑니다. 책임감리원 이름은 서류의 수신자·결재란에 들어갑니다</small>
   ${ro?'':'<div class="btns"><button class="btn pri" data-act="svsave" style="flex:1">저장</button></div>'}
- </div></div>`,'sv');
+ </div>
+ <div class="card" style="margin-top:16px"><h2>내 서명(도장)</h2><p class="note">올려 두면 내가 처리한 결재와 검수 서류의 서명란에 자동으로 찍힙니다. 현장과 관계없이 내 계정에 하나만 둡니다</p>
+  <div class="rowx">${myStamp(A.uid)?.fid?`<img class="stamp-prev" data-fid="${esc(myStamp(A.uid).fid)}" alt="내 서명">`:'<span class="note" style="margin:0">아직 서명이 없습니다</span>'}
+  ${R()==='sup'?`<select id="st-t" aria-label="감리 직책" style="width:auto"><option ${myStamp(A.uid)?.title!=='책임감리원'?'selected':''}>담당감리원</option><option ${myStamp(A.uid)?.title==='책임감리원'?'selected':''}>책임감리원</option></select>`:''}
+  <label class="cam"><input id="st-f" type="file" accept="image/png,image/jpeg,image/webp" hidden><span class="btn sm">${myStamp(A.uid)?.fid?'서명 바꾸기':'서명 올리기'}</span></label></div>
+  <small class="help">배경이 투명한 PNG 도장·서명 이미지가 가장 깔끔합니다. ${R()==='sup'?'감리원은 직책에 맞는 칸(담당감리원·책임감리원)에 찍힙니다. 사이트에서 직접 승인한 건에만 찍힙니다':'공급원 승인요청서의 작성·검토·승인 칸과 자재검수요청서의 담당자 칸에 쓰입니다'}</small></div>`,'sv');
 }
 async function supvSave(b){const f=A.sf,ms=f.members.filter(m=>m.name||m.email||m.phone).map(m=>({...m,name:str(m.name.trim(),40),email:str(m.email.trim(),120),phone:fmtTel(m.phone),field:str(m.field.trim(),40)}));
  if(ms.some(m=>m.email&&!EMAIL.test(m.email)))return toast('이메일 형식을 확인해 주세요');b.disabled=true;
@@ -759,14 +814,17 @@ const cfInit=()=>{const ss=mySites();return{site:A.site!=='all'&&ss.some(s=>s.id
 const vendMatch=q=>{const t=String(q||'').trim().toLowerCase(),d=digits(q);if(!t)return[];return A.vendors.filter(v=>(d.length>=3&&digits(v.bizNo).includes(d))||v.name.toLowerCase().includes(t)).slice(0,6)};
 const mailable=v=>(v?.contacts||[]).filter(c=>c.mail!==false&&EMAIL.test(c.email||''));
 function rowArr(pre){return pre==='vc'?A.vf.contacts:null}
+/* 계약 현황: 위에는 계약 목록(행마다 끝에 안내 메일 버튼), 아래는 작성창 */
 function conView(){
  const m=mem(),vend=m.role==='vendor';if(!A.cf)A.cf=cfInit();const f=A.cf,ss=mySites();
  const cs=A.contracts.filter(c=>inSite(c)&&(!vend||c.vendor===m.vendor)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
- const known=A.vendors.find(v=>v.name===f.vname.trim());
- paint(`<div class="ph"><div><h1>계약 현황</h1><p class="lead">원청은 계약 정보와 공종만 입력합니다. 업체 정보와 자재는 업체가 직접 입력합니다</p></div>${canCon()&&f.edit?'<button class="btn" data-act="cnew">새로 쓰기</button>':''}</div>
- <div class="up">
- ${canCon()?`<div class="card"><h2>${f.edit?'계약 수정':'계약 등록'}</h2>
-  <div class="fg" style="margin-top:12px">
+ const nd=cs.filter(c=>c.status==='done').length,mut=t=>`<small style="color:var(--mut)">${t}</small>`;
+ const row=c=>{const done=c.status==='done',its=A.items.filter(i=>i.contractId===c.id),sb=A.subs.filter(x=>x.contractId===c.id),sent=sb.filter(x=>x.stage!=='req').length,over=done&&c.deadline&&c.deadline<today()&&sent<sb.length;
+  const mail=!done?mut('계약 완료 때 보냄'):c.mail?(c.mail.ok?mut(esc(ft(c.mail.at))+' 보냄'):'<small style="color:var(--tr)">보내지 못함</small>'):mut('보내지 않음');
+  const btn=!canCon()?'':!done?`<button class="btn sm" data-act="cedit" data-v="${esc(c.id)}">이어서 쓰기</button>`:A.mcp?`<button class="btn sm${c.mail?.ok?'':' pri'}" data-act="cmail" data-v="${esc(c.id)}">${c.mail?.ok?'안내 메일 다시 보내기':'안내 메일 보내기'}</button>`:'';
+  return`<tr${f.edit===c.id?' class="on"':''}><td data-l="협력업체"><b style="font-weight:500">${esc(c.vendor)}</b></td><td data-l="계약명 · 현장">${esc(c.name||'계약')}<br>${mut(esc(sname(c.site)))}</td><td data-l="계약 공종">${esc((c.trades||[c.trade]).filter(Boolean).join(', '))}</td><td data-l="진행">${done?`자재 ${its.length}종<br>${mut(`서류 제출 ${sent}/${sb.length}건`)}`:'-'}</td><td class="r num" data-l="기한" style="color:var(--${over?'tr':'ink'})">${esc(c.deadline||'-')}</td><td data-l="상태">${done?tpill('계약 완료','tb'):tpill('임시 저장','ty')}</td><td data-l="안내 메일">${mail}</td><td class="r">${btn}</td></tr>`};
+ const form=canCon()?`<div class="card wform" id="c-form"><div class="ch"><div><span class="wtag">작성창</span><h2>${f.edit?'계약 이어서 쓰기':'새 계약 쓰기'}</h2><p class="note" style="margin:2px 0 0">원청은 계약 정보와 공종만 입력합니다. 업체 정보와 자재는 업체가 직접 입력합니다</p></div>${f.edit?'<button class="btn sm" data-act="cnew">새 계약으로 바꾸기</button>':''}</div>
+  <div class="fg">
   <div class="w">${ss.length>1?`<label for="c-site">현장</label><select id="c-site">${ss.map(s=>`<option value="${esc(s.id)}" ${f.site===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:`<span class="lb">현장</span><div class="fixed">${esc(sname(f.site))}</div>`}</div>
   <div><label for="c-vname">업체명</label><input id="c-vname" list="c-vl" value="${esc(f.vname)}" placeholder="예: 동해레미콘" autocomplete="off"><datalist id="c-vl">${A.vendors.map(v=>`<option value="${esc(v.name)}">`).join('')}</datalist></div>
   <div><label for="c-email">업체 담당자 이메일</label><input id="c-email" type="email" inputmode="email" value="${esc(f.email)}" placeholder="예: kim@company.co.kr"></div>
@@ -776,10 +834,11 @@ function conView(){
   <div class="w"><span class="lb">계약 공종 <b id="c-tn" style="color:var(--accink)">${f.trades.length?f.trades.length+'개 선택: '+esc(f.trades.join(', ')):''}</b></span><div class="tscroll" role="group" aria-label="계약 공종">${trades().map(t=>`<label><input type="checkbox" class="ctr" value="${esc(t)}" ${f.trades.includes(t)?'checked':''}>${esc(t)}</label>`).join('')}</div></div>
   </div>
   <label class="mk" style="margin-top:14px"><input type="checkbox" id="c-mail" ${f.mail&&A.mcp?'checked':''} ${A.mcp?'':'disabled'}>계약 완료 때 업체에 입력 안내 메일 보내기${A.mcp?.test?' (테스트: 실제로 보내지 않고 테스트 메일함에 기록)':''}</label>
-  <div class="btns"><button class="btn" data-act="csave">임시 저장</button><button class="btn pri" data-act="cdone" style="flex:1">계약 완료, 업체에 입력 요청</button></div></div>`:''}
- <div class="card"><h2>계약 목록 <small class="note">${cs.length}건</small></h2>
-  ${cs.length?`<ul class="todo">${cs.map(c=>{const its=A.items.filter(i=>i.contractId===c.id),sb=A.subs.filter(x=>x.contractId===c.id),sent=sb.filter(x=>x.stage!=='req').length;return`<li><button ${c.status!=='done'&&canCon()?`data-act="cedit" data-v="${esc(c.id)}"`:''}><span>${esc(c.name||'계약')} <small>${esc(c.vendor)}</small></span>${c.status==='done'?`<span class="pill" style="--c:var(--ok)">계약 완료</span>`:`<span class="pill" style="--c:var(--mut)">임시 저장</span>`}<small>${esc(sname(c.site))} · ${esc((c.trades||[c.trade]).filter(Boolean).join(', '))}${c.status==='done'?` · 자재 ${its.length}종 · 서류 제출 ${sent}/${sb.length}건 · 기한 ${esc(c.deadline||'-')}`:''}${c.mail?` · 메일 ${c.mail.ok?'발송 '+esc(ft(c.mail.at)):'실패'}`:''}</small></button>${c.status==='done'&&canCon()&&A.mcp?`<button class="btn sm" style="margin:0 0 10px 4px" data-act="cmail" data-v="${esc(c.id)}">${c.mail?.ok?'안내 메일 다시 보내기':'안내 메일 보내기'}</button>`:''}</li>`}).join('')}</ul>`:'<p class="note">등록된 계약이 없습니다</p>'}
- </div></div>`,'con');
+  <div class="btns"><button class="btn" data-act="csave">임시 저장</button><button class="btn pri" data-act="cdone" style="flex:1">계약 완료, 업체에 입력 요청</button></div></div>`:'';
+ paint(`<div class="ph"><div><h1>계약 현황</h1><p class="lead">위에는 계약 목록, 아래는 작성창입니다. 계약을 완료하면 업체 담당자에게 입력 안내 메일이 갑니다</p></div>${canCon()?'<button class="btn pri" data-act="cgo">+ 새 계약 쓰기</button>':''}</div>
+ <div class="tw"><div class="tbar"><h2 class="tbh">계약 목록 <small class="note">${cs.length}건 · 계약 완료 ${nd}건</small></h2></div>
+ <table class="tbl stack"><thead><tr><th>협력업체</th><th>계약명 · 현장</th><th>계약 공종</th><th>진행</th><th class="r">기한</th><th>상태</th><th>안내 메일</th><th></th></tr></thead><tbody>${cs.length?cs.map(row).join(''):`<tr><td colspan="8" class="empty">등록된 계약이 없습니다${canCon()?'. 아래 작성창에서 계약을 등록합니다':''}</td></tr>`}</tbody></table></div>
+ ${form}`,'con');
 }
 function cSug(){}
 async function conSave(a,b){
@@ -813,13 +872,13 @@ ${tr.map(t=>'- '+t).join('\n')}
 [입력·제출 기한] ${c.deadline||'-'}
 
 [진행 순서]
-1. 아래 링크로 건설자재ON에 접속해 사용 신청을 합니다 (역할: 협력업체, 업체명: ${c.vendor})
-2. 업체정보·담당자 메뉴에서 회사 정보와 담당자를 입력합니다
-3. 자재 등록 메뉴에서 공종별로 자재를 입력합니다 (자재종류, 설계·시방 기준 규격, 반입자재 규격, 자재업체, 자재업체 담당자, 반입 예정일)
-4. 승인서류 제출 메뉴에서 공종·자재업체별로 아래 서류를 올립니다
+1. 아래 링크로 건설자재ON에 접속합니다. 로그인하면 자재 등록 화면이 바로 열립니다 (처음이면 사용 신청을 합니다. 역할: 협력업체, 업체명: ${c.vendor})
+2. 자재 등록 화면에서 공종별로 자재를 입력합니다 (자재종류, 설계·시방 기준 규격, 반입자재 규격, 자재업체, 자재업체 담당자, 반입 예정일)
+3. 승인서류 제출 메뉴에서 공종·자재업체별로 아래 서류를 올립니다
 ${chk}
+4. 기본 정보 › 업체정보·담당자 메뉴에서 회사 정보와 공종별 담당자를 확인합니다
 
-${SITE_URL}
+${SITE_URL}#items
 
 ${A.cfg.company} ${sname(c.site)} 현장 드림`;
  toast('메일을 보내는 중입니다');
@@ -889,17 +948,19 @@ async function itemDel(id){const i=A.items.find(x=>x.id===id);if(!i)return;try{i
 const isOpen=(k,def)=>k in A.fold?A.fold[k]:!!def;
 const fold=(k,head,body,o={})=>`<details class="fold${o.cls?' '+o.cls:''}" data-fold="${esc(k)}"${isOpen(k,o.open)?' open':''}><summary><span class="fh">${head}</span><span class="fz" aria-hidden="true"></span></summary><div class="fb">${body}</div></details>`;
 const foldAll=pre=>`<span class="foldall"><button class="lk" data-act="foldall" data-v="${esc(pre)}" data-o="1">모두 펼치기</button><button class="lk" data-act="foldall" data-v="${esc(pre)}" data-o="0">모두 접기</button></span>`;
+/* 위 목록에서 행을 고르면 아래 작성창으로 내려가고, 새로 쓰기면 첫 칸에 커서를 둡니다 */
+const goForm=(id,fsel)=>setTimeout(()=>{const e=document.getElementById(id);if(!e)return;e.scrollIntoView({behavior:'smooth',block:'start'});if(fsel)e.querySelector(fsel)?.focus({preventScroll:true})},0);
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.tagName==='DETAILS'&&d.dataset.fold)A.fold[d.dataset.fold]=d.open},true);
 /* ---------- 공급원승인: 공통 조각 ---------- */
 /* 대시보드 공급원 승인 단계 (결정 사항): 승인요청 / 원청검토대기 / 승인 / 감리검토대기 / 감리승인 / 부적합. 서류 제출 대기(req)는 단계 줄 밖에서 따로 셉니다 */
-const G1of=subs=>{const c=(...st)=>subs.filter(s=>st.includes(s.stage)).length;return[['승인요청',['ai'],'in','업체가 서류를 냄 · AI 1차 검토'],['원청 검토 대기',['review','qa','pm'],'accink','작성(품질·공사) → 검토(품질팀장) → 승인(현장소장)'],['승인',['ready'],'insp','원청 내부 결재 승인 · 감리 제출 전'],['감리 검토 대기',['sup'],'insp','감리(외부 결재) 검토 중'],['감리 승인',['done','cond'],'ok','감리 승인 (조건부 포함)'],['부적합',['fix'],'ng','보완 요청 · 반려']].map(x=>({l:x[0],k:x[1],c:x[2],t:x[3],n:c(...x[1])}))};
+const G1of=subs=>{const c=(...st)=>subs.filter(s=>st.includes(s.stage)).length;return[['승인요청',['ai'],'tg','업체가 서류를 냄 · AI 1차 검토'],['원청 검토 대기',['review','qa','pm'],'tg','작성(품질·공사) → 검토(품질팀장) → 승인(현장소장)'],['승인',['ready'],'tg','원청 내부 결재 승인 · 감리 제출 전'],['감리 검토 대기',['sup'],'tg','감리(외부 결재) 검토 중'],['감리 승인',['done','cond'],'tb','감리 승인 (조건부 포함)'],['부적합',['fix'],'tr','보완 요청 · 반려']].map(x=>({l:x[0],k:x[1],c:x[2],t:x[3],n:c(...x[1])}))};
 /* 대시보드 반입검수 단계 (결정 사항): 검수요청 / 검수승인 / 부적합 / 승인 */
-const G2of=mats=>{const q=mats.flatMap(reqs),c=st=>q.filter(x=>x.stage===st).length;return[['검수요청',['req'],'accink','원청 → 감리 검수요청 · 합동 검수 대기'],['검수승인',['pass'],'insp','원청·감리 합동 검수 적합 · 감리 승인 대기'],['부적합',['ng'],'ng','검수 부적합'],['승인',['ok'],'ok','감리 승인 · 원청에 통보']].map(x=>({l:x[0],k:x[1],c:x[2],t:x[3],n:c(x[1][0])}))};
-const stepRow=(G,key,act)=>{const mx=Math.max(1,...G.map(x=>x.n));return`<div class="steps2" style="--n:${G.length}">${G.map(x=>`<button class="s2 ${x.c==='ng'?'bad sep':''}" title="${esc(x.t||'')}" aria-pressed="${act!=null&&act===(x.k.join?x.k.join(','):x.k)}" data-act="${key}" data-v="${x.k.join?x.k.join(','):x.k}" style="--c:var(--${x.c})"><span class="sl">${x.l}</span><b>${x.n}</b><span class="pb"><i style="width:${x.n/mx*100}%"></i></span></button>`).join('')}</div>`};
+const G2of=mats=>{const q=mats.flatMap(reqs),c=st=>q.filter(x=>x.stage===st).length;return[['검수요청',['req'],'tg','원청 → 감리 검수요청 · 합동 검수 대기'],['검수승인',['pass'],'tg','원청·감리 합동 검수 적합 · 감리 승인 대기'],['부적합',['ng'],'tr','검수 부적합'],['승인',['ok'],'tb','감리 승인 · 원청에 통보']].map(x=>({l:x[0],k:x[1],c:x[2],t:x[3],n:c(x[1][0])}))};
+const stepRow=(G,key,act)=>{const mx=Math.max(1,...G.map(x=>x.n));return`<div class="steps2" style="--n:${G.length}">${G.map(x=>`<button class="s2 ${x.c==='tr'?'bad sep':''}" title="${esc(x.t||'')}" aria-pressed="${act!=null&&act===(x.k.join?x.k.join(','):x.k)}" data-act="${key}" data-v="${x.k.join?x.k.join(','):x.k}" style="--c:var(--${x.c})"><span class="sl">${x.l}</span><b>${x.n}</b><span class="pb"><i style="width:${x.n/mx*100}%"></i></span></button>`).join('')}</div>`};
 const pipe1=()=>`<div class="grp" style="margin-bottom:16px"><div class="gh" style="margin-bottom:12px"><h2>단계별 현황</h2><span class="tot">칸을 누르면 그 단계만 봅니다 · 서류 제출 대기 <button class="lk" data-act="st" data-v="req"><b>${vis().filter(s=>s.stage==='req').length}</b>건</button></span></div>${stepRow(G1of(vis()),'st',A.rstage)}${waitBox(W1of(vis()),1)}</div>`;
 const pipe2=()=>`<div class="grp" style="margin-bottom:16px">${stepRow(G2of(visM()),'ist')}</div>`;
 /* 단계별 대기 업체·공종: 업체 하나에 공종이 여러 개일 수 있어 업체별로 묶고 공종을 이어 씀. 끝난 단계(감리 승인, 검수 승인)는 빼고, 업체는 단계마다 4곳까지만 보여 줌 */
-const W1of=subs=>[{l:'서류 제출 대기',k:['req'],c:'mut'},...G1of(subs).filter(g=>!g.k.includes('done'))].map(g=>({...g,its:subs.filter(s=>g.k.includes(s.stage)).map(s=>({v:s.vendor,t:s.trade}))}));
+const W1of=subs=>[{l:'서류 제출 대기',k:['req'],c:'ty'},...G1of(subs).filter(g=>!g.k.includes('done'))].map(g=>({...g,its:subs.filter(s=>g.k.includes(s.stage)).map(s=>({v:s.vendor,t:s.trade}))}));
 const W2of=mats=>G2of(mats).filter(g=>g.k[0]!=='ok').map(g=>({...g,its:mats.flatMap(m=>reqs(m).filter(q=>q.stage===g.k[0]).map(()=>({v:m.vendor,t:m.trade})))}));
 /* 처음에는 접혀 있고 제목 줄에 대기 업체 수와 건수만 보입니다. 누르면 단계별 목록이 열립니다 (대시보드와 공급원승인 현황이 같은 상태를 씀) */
 function waitBox(W,grp){const L=W.filter(g=>g.its.length),MAXV=4;
@@ -909,15 +970,21 @@ function waitBox(W,grp){const L=W.filter(g=>g.its.length),MAXV=4;
   for(const x of g.its){const v=x.v||'업체 미지정',t=x.t||'공종 미지정';if(!by.has(v))by.set(v,new Map());by.get(v).set(t,(by.get(v).get(t)||0)+1)}
   const tot=m=>[...m.values()].reduce((a,b)=>a+b,0),vs=[...by].sort((a,b)=>tot(b[1])-tot(a[1])||a[0].localeCompare(b[0],'ko')),st=g.k.join(',');
   return`<div class="wr"><span class="wl" style="--c:var(--${g.c})">${esc(g.l)} <b>${g.its.length}</b></span><span class="wc">${vs.slice(0,MAXV).map(([v,m])=>`<button class="wv" data-act="wv" data-g="${grp}" data-st="${st}" data-v="${esc(v)}" title="${esc(v)} 건만 목록에서 봅니다"><b>${esc(v)}</b>${[...m].map(([t,n])=>esc(t)+(n>1?` <i>${n}</i>`:'')).join(' · ')}</button>`).join('')}${vs.length>MAXV?`<button class="wv more" data-act="${grp===1?'st':'ist'}" data-v="${st}">외 ${vs.length-MAXV}곳</button>`:''}</span></div>`}).join('')}</div>`)}</div>`}
+/* 업체 공급원승인 현황: 지금 해야 할 일(노랑) / 진행 중(초록) / 완료(파랑) 세 칸. 위 숫자 칸과 아래 목록이 같은 열·같은 색 */
 function venReqView(){
- const m=mem(),subs=vis(),c=st=>subs.filter(s=>st.includes(s.stage));
- const todo=c(['req','fix']).sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9')),wip=c(['ai','review','qa','pm','ready','sup']),fin=c(['done','cond']);
- const card=s=>{const over=s.stage==='req'&&s.deadline&&s.deadline<today();return`<li><button data-act="open" data-v="${esc(s.id)}"><span><b style="font-weight:500">${esc(s.mat)}</b> <small>${esc(s.spec||'')}</small></span>${pill(s.stage)}<small>${esc(sname(s.site))} · ${esc(s.trade)}${s.stage==='req'?` · <span style="color:var(--${over?'ng':'mut'})">기한 ${esc(s.deadline||'-')}${over?' 지남':''}</span>`:''}${s.stage==='fix'&&s.fixNote?` · ${esc(s.fixNote.slice(0,60))}`:''}</small></button></li>`};
- paint(`<div class="ph"><div><h1>${esc(m.vendor||'우리 회사')} 공급원승인 현황</h1><p class="lead">요청받은 자재의 서류 제출과 승인 진행 상황입니다</p></div><a class="btn pri" href="#submit">서류 제출하기</a></div>
- <div class="kpis"><div class="k hot"><span style="--c:var(--acc)">제출·보완 필요</span><b>${todo.length}</b><small>기한 지남 ${todo.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()).length}건</small></div><div class="k"><span style="--c:var(--in)">원청·감리 검토 중</span><b>${wip.length}</b><small>결과를 기다리는 중</small></div><div class="k"><span style="--c:var(--ok)">승인 완료</span><b>${fin.length}</b><small>조건부 ${fin.filter(s=>s.stage==='cond').length}건 포함</small></div></div>
- <div class="g2" style="margin-top:0"><div class="card"><h2>지금 해야 할 일</h2><p class="note">눌러서 서류를 올립니다</p>${todo.length?`<ul class="todo">${todo.map(card).join('')}</ul>`:'<p class="note">제출할 서류가 없습니다</p>'}</div>
- <div class="card"><h2>진행 중</h2><p class="note">원청 검토 → 감리 결재 순으로 진행됩니다</p>${wip.length?`<ul class="todo">${wip.map(card).join('')}</ul>`:'<p class="note">진행 중인 건이 없습니다</p>'}
- <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:8px">${fold('vr-fin',`<h3>승인 완료</h3><span class="fnote">${fin.length}건</span>`,fin.length?`<ul class="todo">${fin.map(card).join('')}</ul>`:'<p class="note">아직 없습니다</p>')}</div></div></div>`,'vreq');
+ const m=mem(),subs=vis(),c=st=>subs.filter(s=>st.includes(s.stage)),upd=(a,b)=>(b.updatedAt||0)-(a.updatedAt||0);
+ const todo=c(['fix','req']).sort((a,b)=>(a.stage==='fix'?0:1)-(b.stage==='fix'?0:1)||(a.deadline||'9').localeCompare(b.deadline||'9')),wip=c(['ai','review','qa','pm','ready','sup']).sort(upd),fin=c(['done','cond']).sort(upd);
+ const over=todo.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()).length,nfix=todo.filter(s=>s.stage==='fix').length,MAXF=6;
+ const card=s=>{const o=s.stage==='req'&&s.deadline&&s.deadline<today();return`<li><button data-act="open" data-v="${esc(s.id)}"><span><b style="font-weight:500">${esc(s.mat||s.maker||'자재')}</b> <small>${esc(s.maker||'')}</small></span>${pill(s.stage)}<small>${esc(sname(s.site))} · ${esc(s.trade)}${s.stage==='req'?` · <span style="color:var(--${o?'tr':'mut'})">기한 ${esc(s.deadline||'-')}${o?' 지남':''}</span>`:''}${s.stage==='fix'&&s.fixNote?` · <span style="color:var(--tr)">${esc(s.fixNote.slice(0,60))}</span>`:''}</small></button></li>`};
+ const ul=L=>`<ul class="todo">${L.map(card).join('')}</ul>`;
+ const col=(c,lab,n,sub,note,list,empty,foldKey)=>`<div class="vcol" style="--c:var(--${c})"><div class="k"><span>${lab}</span><b>${n}</b><small>${sub}</small></div><div class="card vlist"><h3>${lab} <small class="note">${n}건</small></h3><p class="note">${note}</p>${!list.length?`<p class="note">${empty}</p>`:foldKey&&list.length>MAXF?ul(list.slice(0,MAXF))+fold(foldKey,`<span class="fnote">나머지 ${list.length-MAXF}건</span>`,ul(list.slice(MAXF))):ul(list)}</div></div>`;
+ paint(`<div class="ph"><div><h1>${esc(m.vendor||'우리 회사')} 공급원승인 현황</h1><p class="lead">요청받은 자재의 서류 제출과 승인 진행 상황입니다. 왼쪽부터 지금 해야 할 일 → 진행 중 → 완료 순서입니다</p></div><a class="btn pri" href="#submit">서류 제출하기</a></div>
+ <div class="mlegend">${tlegend()}</div>
+ <div class="v3">
+  ${col('ty','지금 해야 할 일',todo.length,`제출 ${todo.length-nfix} · 보완 필요 ${nfix}${over?` · 기한 지남 ${over}`:''}`,'제출하거나 보완할 서류입니다. 눌러서 올립니다',todo,'지금 할 일이 없습니다')}
+  ${col('tg','진행 중',wip.length,'원청·감리 검토 중','AI 검토 → 원청 결재 → 감리 결재 순으로 진행됩니다',wip,'진행 중인 건이 없습니다')}
+  ${col('tb','완료',fin.length,`조건부 승인 ${fin.filter(s=>s.stage==='cond').length}건 포함`,'감리 승인을 받은 자재입니다. 승인자재 대장에도 들어갑니다',fin,'아직 없습니다','vr-fin')}
+ </div>`,'vreq');
 }
 function subList(){const e=$('#sublist');if(!e)return;const m=mem(),vend=m.role==='vendor';
  const L=vis().filter(s=>['req','fix'].includes(s.stage)).sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9'));
@@ -947,7 +1014,7 @@ function ilogView(){
  paint(`<div class="ph"><div><h1>검수대장</h1><p class="lead">반입 검수 기록 전체입니다. 행을 누르면 송장·사진·AI 결과와 이력을 봅니다</p></div>${A.dl?'<button class="btn" data-act="xllog">엑셀 내려받기</button>':''}</div>
  <div class="tw"><div class="tbar"><div class="seg">${seg.map(x=>`<button data-act="ilf" data-v="${x[0]}" aria-selected="${f===x[0]}">${x[1]} <b>${x[2]}</b></button>`).join('')}</div><input id="ilq" type="search" placeholder="자재, 업체, 메모 찾기" value="${esc(A.ilq||'')}"></div>
  <table class="tbl stack"><thead><tr><th class="r">반입일</th>${all?'<th>현장</th>':''}<th>공종</th><th>자재</th><th>협력업체 · 자재업체</th><th>수량</th><th>송장 AI</th><th>포장 AI</th><th class="r">사진</th><th>단계</th></tr></thead><tbody>
- ${L.length?L.map(([m,r])=>`<tr class="ck" data-act="openm" data-v="${esc(m.id)}"><td class="r num">${esc(r.date||'')}</td>${all?`<td>${esc(sname(m.site))}</td>`:''}<td>${esc(m.trade)}</td><td><b style="font-weight:500">${esc(m.name)}</b> <small class="note">${esc(m.spec||'')}</small></td><td>${esc(m.vendor)}${m.maker&&m.maker!==m.vendor?`<br><small class="note">${esc(m.maker)}</small>`:''}</td><td>${esc(r.qty||'')}</td><td>${r.invAI?`<span class="pill" style="--c:var(--${r.invAI.verdict==='적합'?'ok':r.invAI.verdict==='부적합'?'ng':'in'})">${esc(r.invAI.verdict)}</span>`:''}</td><td>${r.packAI?`<span class="pill" style="--c:var(--${r.packAI.verdict==='적합'?'ok':r.packAI.verdict==='부적합'?'ng':'in'})">${esc(r.packAI.verdict)}</span>`:''}</td><td class="r num">${(r.packPhotos||[]).length+(r.specPhotos||[]).length+(r.photos||[]).length}</td><td>${ipill(r.stage)}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">검수 기록이 없습니다</td></tr>`}
+ ${L.length?L.map(([m,r])=>`<tr class="ck" data-act="openm" data-v="${esc(m.id)}"><td class="r num">${esc(r.date||'')}</td>${all?`<td>${esc(sname(m.site))}</td>`:''}<td>${esc(m.trade)}</td><td><b style="font-weight:500">${esc(m.name)}</b> <small class="note">${esc(m.spec||'')}</small></td><td>${esc(m.vendor)}${m.maker&&m.maker!==m.vendor?`<br><small class="note">${esc(m.maker)}</small>`:''}</td><td>${esc(r.qty||'')}</td><td>${r.invAI?`${tpill(esc(r.invAI.verdict),aic(r.invAI.verdict))}`:''}</td><td>${r.packAI?`${tpill(esc(r.packAI.verdict),aic(r.packAI.verdict))}`:''}</td><td class="r num">${(r.packPhotos||[]).length+(r.specPhotos||[]).length+(r.photos||[]).length}</td><td>${ipill(r.stage)}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">검수 기록이 없습니다</td></tr>`}
  </tbody></table></div>`,'ilog');
 }
 async function dlSubZip(id){const s=A.subs.find(x=>x.id===id);if(!s)return;toast('서류 묶음을 만드는 중입니다');
@@ -958,12 +1025,12 @@ async function dlVendorZip(vname){const L=vis().filter(s=>s.vendor===vname&&['do
 /* ---------- 승인자재 대장 ---------- */
 function regRows(){const q=(A.rq2||'').toLowerCase();return visM().filter(m=>(A.trade==='all'||m.trade===A.trade)&&(!A.rgv||m.vendor===A.rgv)&&(!q||(m.name+m.vendor+(m.maker||'')+(m.spec||'')).toLowerCase().includes(q))).sort((a,b)=>a.vendor.localeCompare(b.vendor,'ko')||trades().indexOf(a.trade)-trades().indexOf(b.trade)||(b.approvedAt||0)-(a.approvedAt||0))}
 function regView(){
- const ms=visM(),all=A.site==='all',rows=regRows(),vs=[...new Set(ms.map(m=>m.vendor))].sort((a,b)=>a.localeCompare(b,'ko'));
+ const ms=visM(),all=A.site==='all',rows=regRows(),vend=R()==='vendor',vs=[...new Set(ms.map(m=>m.vendor))].sort((a,b)=>a.localeCompare(b,'ko'));
  const tc={};for(const m of ms)tc[m.trade]=(tc[m.trade]||0)+1;
- paint(`<div class="ph"><div><h1>승인자재 대장</h1><p class="lead">감리 승인(조건부 포함)을 받은 공급원 자재 목록입니다. 엑셀 대장과 업체별 승인서류 묶음을 내려받을 수 있습니다</p></div>${A.dl?`<div class="rowx"><button class="btn" data-act="xlreg">엑셀 내려받기</button>${A.rgv?'<button class="btn pri" data-act="vzip">이 업체 승인서류 ZIP</button>':''}</div>`:''}</div>
- <div class="tw"><div class="tbar"><select id="rg-v" aria-label="협력업체" style="flex:0 1 14em"><option value="">모든 협력업체</option>${vs.map(v=>`<option ${A.rgv===v?'selected':''}>${esc(v)}</option>`).join('')}</select><select id="rg-t" aria-label="공종" style="flex:0 1 12em"><option value="all">모든 공종</option>${Object.keys(tc).map(t=>`<option ${A.trade===t?'selected':''}>${esc(t)}</option>`).join('')}</select><input id="rq2" type="search" placeholder="자재, 업체, 규격 찾기" value="${esc(A.rq2||'')}"></div>
- <table class="tbl stack"><thead><tr><th>협력업체</th><th>공종</th><th>자재</th><th>반입자재 규격</th><th>자재업체</th>${all?'<th>현장</th>':''}<th>승인</th><th class="r">승인일</th><th></th></tr></thead><tbody>
- ${rows.length?rows.map(m=>{const has=A.subs.some(s=>s.id===m.subId);return`<tr class="ck" data-act="${has?'open':'openm'}" data-v="${esc(has?m.subId:m.id)}"><td>${esc(m.vendor)}</td><td>${esc(m.trade)}</td><td><b style="font-weight:500">${esc(m.name)}</b>${m.cond?`<br><small style="color:var(--cond)">조건: ${esc(m.cond)}</small>`:''}</td><td>${esc(m.spec||'')}</td><td>${esc(m.maker||m.vendor)}</td>${all?`<td>${esc(sname(m.site))}</td>`:''}<td><span class="pill" style="--c:var(--${m.appr==='조건부'?'cond':'ok'})">${m.appr==='조건부'?'조건부':'승인'}</span></td><td class="r num">${m.approvedAt?fy(m.approvedAt):''}</td><td class="r">${has&&A.dl?`<button class="btn sm" data-act="subzip" data-v="${esc(m.subId)}">서류 ZIP</button>`:''}</td></tr>`}).join(''):`<tr><td colspan="9" class="empty">승인된 자재가 없습니다</td></tr>`}
+ paint(`<div class="ph"><div><h1>${vend?'공종별 승인자재 대장':'승인자재 대장'}</h1><p class="lead">${vend?'우리 회사가 감리 승인(조건부 포함)을 받은 자재를 공종별로 모았습니다. 엑셀 대장과 승인서류 묶음을 내려받을 수 있습니다':'감리 승인(조건부 포함)을 받은 공급원 자재 목록입니다. 엑셀 대장과 업체별 승인서류 묶음을 내려받을 수 있습니다'}</p></div>${A.dl?`<div class="rowx"><button class="btn" data-act="xlreg">엑셀 내려받기</button>${A.rgv||vend?`<button class="btn pri" data-act="vzip">${vend?'우리 회사':'이 업체'} 승인서류 ZIP</button>`:''}</div>`:''}</div>
+ <div class="tw"><div class="tbar">${vend?'':`<select id="rg-v" aria-label="협력업체" style="flex:0 1 14em"><option value="">모든 협력업체</option>${vs.map(v=>`<option ${A.rgv===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`}<select id="rg-t" aria-label="공종" style="flex:0 1 12em"><option value="all">모든 공종</option>${Object.keys(tc).map(t=>`<option ${A.trade===t?'selected':''}>${esc(t)}</option>`).join('')}</select><input id="rq2" type="search" placeholder="자재, 업체, 규격 찾기" value="${esc(A.rq2||'')}"></div>
+ <table class="tbl stack"><thead><tr>${vend?'':'<th>협력업체</th>'}<th>공종</th><th>자재</th><th>반입자재 규격</th><th>자재업체</th>${all?'<th>현장</th>':''}<th>승인</th><th class="r">승인일</th><th></th></tr></thead><tbody>
+ ${rows.length?rows.map((m,i)=>{const has=A.subs.some(s=>s.id===m.subId),gh=vend&&(i===0||rows[i-1].trade!==m.trade)?`<tr class="tgrp"><td colspan="9">${esc(m.trade)} <small>${rows.filter(x=>x.trade===m.trade).length}품목</small></td></tr>`:'';return gh+`<tr class="ck" data-act="${has?'open':'openm'}" data-v="${esc(has?m.subId:m.id)}">${vend?'':`<td data-l="협력업체">${esc(m.vendor)}</td>`}<td data-l="공종">${esc(m.trade)}</td><td><b style="font-weight:500">${esc(m.name)}</b>${m.cond?`<br><small style="color:var(--mut)">조건: ${esc(m.cond)}</small>`:''}</td><td>${esc(m.spec||'')}</td><td>${esc(m.maker||m.vendor)}</td>${all?`<td>${esc(sname(m.site))}</td>`:''}<td>${tpill(m.appr==='조건부'?'조건부 승인':'승인','tb')}</td><td class="r num">${m.approvedAt?fy(m.approvedAt):''}</td><td class="r">${has&&A.dl?`<button class="btn sm" data-act="subzip" data-v="${esc(m.subId)}">서류 ZIP</button>`:''}</td></tr>`}).join(''):`<tr><td colspan="9" class="empty">승인된 자재가 없습니다</td></tr>`}
  </tbody></table></div>`,'reg');}
 
 /* ---------- 자재 엑셀 일괄 등록 ---------- */
@@ -982,7 +1049,7 @@ async function xlRead(file,v,tr){try{await load(XLSXJS)}catch(e){return toast('�
   A.xl={vid:v.id,rows:out};if(!out.length)toast('읽을 줄이 없습니다. 양식의 제목 줄을 확인해 주세요');itemView()}catch(e){toast('엑셀 파일을 읽지 못했습니다')}}
 function xlPreview(){const x=A.xl;if(!x)return'';const ok=x.rows.filter(r=>!r.err).length,bad=x.rows.length-ok;
  return`<div class="card" style="margin-bottom:16px"><div class="ch"><div><h2>엑셀 미리보기 <small class="note">${x.rows.length}줄 · 등록 가능 ${ok} · 오류 ${bad}</small></h2><p class="note" style="margin:2px 0 0">오류 줄은 빼고 등록합니다. 고치려면 엑셀을 고쳐 다시 올리세요</p></div><span class="rowx"><button class="btn sm" data-act="xlclear">취소</button><button class="btn sm pri" data-act="xlgo" ${ok?'':'disabled'}>${ok}건 등록</button></span></div>
- <div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>공종</th><th>자재종류</th><th>설계·시방 기준</th><th>반입 규격</th><th>자재업체</th><th>담당</th><th>반입 예정</th><th>확인</th></tr></thead><tbody>${x.rows.map(r=>`<tr style="${r.err?'background:color-mix(in srgb,var(--ng) 6%,transparent)':''}"><td>${esc(r.trade)}</td><td>${esc(r.kind)}</td><td>${esc(r.specDesign)}</td><td>${esc(r.specIn)}</td><td>${esc(r.maker)}</td><td>${esc(r.makerContact)} ${esc(r.makerPhone)}</td><td>${esc(r.due)}</td><td>${r.err?`<span style="color:var(--ng)">${esc(r.err)}</span>`:'<span style="color:var(--ok)">등록 가능</span>'}</td></tr>`).join('')}</tbody></table></div></div>`}
+ <div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>공종</th><th>자재종류</th><th>설계·시방 기준</th><th>반입 규격</th><th>자재업체</th><th>담당</th><th>반입 예정</th><th>확인</th></tr></thead><tbody>${x.rows.map(r=>`<tr style="${r.err?'background:color-mix(in srgb,var(--ng) 6%,transparent)':''}"><td>${esc(r.trade)}</td><td>${esc(r.kind)}</td><td>${esc(r.specDesign)}</td><td>${esc(r.specIn)}</td><td>${esc(r.maker)}</td><td>${esc(r.makerContact)} ${esc(r.makerPhone)}</td><td>${esc(r.due)}</td><td>${r.err?`<span style="color:var(--ng)">${esc(r.err)}</span>`:'<span style="color:var(--tb)">등록 가능</span>'}</td></tr>`).join('')}</tbody></table></div></div>`}
 async function xlGo(b,tr){const L=A.xl.rows.filter(r=>!r.err);b.disabled=true;let n=0;
  for(const r of L){const c=tr.find(x=>x.t===r.trade)?.c;if(!c)continue;try{await addItem(c,{...r,id:''});n++;if(n%5===0)toast(`${n}/${L.length}건 등록 중`)}catch(e){toast(dbErr(e));break}}
  A.xl=null;A.painted='';toast(`${n}건을 등록했습니다`);itemView()}
@@ -1024,7 +1091,7 @@ async function loginView(){
 }
 async function addAcct(b){const name=$('#na-name').value.trim(),role=$('#na-role').value,vendor=$('#na-vendor').value.trim();if(!name)return toast('이름을 적어 주세요');if(role==='vendor'&&!vendor)return toast('협력업체 계정은 소속 업체명이 필요합니다');
  b.disabled=true;try{await DB.auth.addAccount({name,role,vendor});toast('계정을 만들었습니다. 목록에서 골라 들어가세요');A.painted='';render()}catch(e){b.disabled=false;toast(dbErr(e))}}
-async function signIn(id){await DB.auth.signIn(id);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}location.reload()}
+async function signIn(id){await DB.auth.signIn(id);const h=location.hash.slice(1);try{history.replaceState(null,'',location.pathname+location.search+(VIEWS[ALIAS[h]||h]?'#'+h:''))}catch(e){}location.reload()}
 async function signOut(){await DB.auth.signOut();try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}location.reload()}
 /* [테스트 모드] 테스트 계정은 사용 신청·승인 없이 바로 쓰도록 사용자 목록에 자동 등록합니다. Supabase로 바꿀 때 지웁니다 */
 async function ensureMember(){if(!DB.auth.test||!A.cfg||A.owner||!A.acct||A.cfg.members?.[A.uid]||A._ens)return;A._ens=true;
@@ -1038,6 +1105,7 @@ const vfFrom=v=>{const tr=vTrades(v),cs=(v?.contacts||[]).map(c=>({...blankCt(),
  for(const c of cs)if(!tr.includes(c.trade))rows.push({...c,trade:c.trade||'공통'});
  if(!rows.length)rows.push({...blankCt(),trade:'공통'});
  return{id:v?.id||'',name:v?.name||'',bizNo:v?.bizNo||'',trades:tr,contacts:rows,memo:v?.memo||''}};
+/* 업체정보·담당자: 원청은 위에 업체 행, 아래에 고른 업체의 작성창. 업체 계정은 자기 회사 작성창만 */
 function venView(){
  const m=mem(),vend=m.role==='vendor';
  const all=A.vendors.filter(v=>!vend||v.name===m.vendor).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
@@ -1047,12 +1115,12 @@ function venView(){
  const accts=f?Object.entries(A.cfg.members||{}).filter(([id,x])=>x.role==='vendor'&&f.name&&x.vendor===f.name):[];
  const pend=f?A.joins.filter(j=>j.role==='vendor'&&f.name&&(j.vendor||'').trim()===f.name):[];
  const bizState=!f||digits(f.bizNo).length<10?'':bizOK(f.bizNo)?'<span class="ok-ng ok">올바른 번호</span>':'<span class="ok-ng ng">번호가 맞지 않음</span>';
- const form=f?`<div class="card"><h2>${sel?esc(sel.name):'업체 정보'}</h2>${editable?'':'<p class="note">이 업체 정보를 고칠 권한이 없습니다</p>'}
-   <div class="fg" style="margin-top:12px">
+ const form=f?`<div class="card wform" id="v-form"><div class="ch"><div><span class="wtag">작성창</span><h2>${sel?esc(sel.name):'업체 정보'}</h2>${editable?'':'<p class="note" style="margin:2px 0 0">이 업체 정보를 고칠 권한이 없습니다</p>'}</div></div>
+   <div class="fg">
     <div><label for="v-name">업체명</label><input id="v-name" value="${esc(f.name)}" ${vend||!editable||sel?'readonly':''}></div>
     <div><label for="v-biz">사업자등록번호 ${bizState}</label><input id="v-biz" data-fmt="biz" inputmode="numeric" value="${esc(f.bizNo)}" ${ro} placeholder="숫자 10자리"></div>
    </div>
-   <h4 style="margin:20px 0 8px">공종별 담당자</h4>
+   <h4 class="wsec">공종별 담당자</h4>
    <div class="tw" style="box-shadow:none"><table class="tbl ctab stack"><thead><tr><th style="width:20%">공종</th><th>담당자</th><th>연락처</th><th>이메일</th><th class="c" style="width:4.5em">메일</th>${editable?'<th style="width:3em"></th>':''}</tr></thead><tbody>
    ${f.contacts.map((c,i)=>{const t=c.trade||'공통',first=i===0||(f.contacts[i-1].trade||'공통')!==t,last=i===f.contacts.length-1||(f.contacts[i+1].trade||'공통')!==t,cnt=f.contacts.filter(x=>(x.trade||'공통')===t).length;return`<tr class="${first?'':'sub'}"><td>${first?`<b style="font-weight:500">${esc(t)}</b>`:'<span class="note" style="margin:0">ㄴ 추가 담당자</span>'}</td>
     <td><input id="vc-${i}-name" data-row="vc|${i}|name" value="${esc(c.name)}" placeholder="이름" aria-label="${esc(c.trade)} 담당자" ${ro}></td>
@@ -1063,17 +1131,19 @@ function venView(){
    <small class="help">공종은 원청이 계약에서 정한 것이라 고칠 수 없습니다. 계약 공종이 여러 개면 줄이 아래로 이어지고, 한 공종에 담당자가 여럿이면 '+ 담당자 추가'로 줄을 늘립니다. '메일'에 체크한 담당자에게 서류 요청 메일이 갑니다</small>
    ${editable?'<div class="btns"><button class="btn pri" data-act="vsave" style="flex:1">저장</button></div>':''}
    ${sel&&!vend?`<div class="sec"><h2>사이트 계정</h2><p class="note">사용 신청 때 이 업체명을 똑같이 적은 담당자가 나옵니다${A.owner?'':'. 승인은 작업공간 관리자가 합니다'}</p>
-    ${accts.map(([id])=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span><img class="av" data-uid="${esc(id)}" alt="">${nm(id)}</span><span class="pill" style="--c:var(--ok)">사용 중</span>${A.owner?`<button class="btn sm ng" data-act="vmdel" data-v="${esc(id)}">${A.conf==='vm'+id?'한 번 더':'연결 끊기'}</button>`:'<span></span>'}</div>`).join('')}
-    ${pend.map(j=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span><img class="av" data-uid="${esc(j.id)}" alt="">${nm(j.id)}${j.note?`<br><small class="note">${esc(j.note)}</small>`:''}</span><span class="pill" style="--c:var(--accink)">승인 대기</span><span class="rowx"><button class="btn sm ng" data-act="vjno" data-v="${esc(j.id)}">거절</button><button class="btn sm pri" data-act="vjok" data-v="${esc(j.id)}">승인</button></span></div>`).join('')}
+    ${accts.map(([id])=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span><img class="av" data-uid="${esc(id)}" alt="">${nm(id)}</span>${tpill('사용 중','tb')}${A.owner?`<button class="btn sm ng" data-act="vmdel" data-v="${esc(id)}">${A.conf==='vm'+id?'한 번 더':'연결 끊기'}</button>`:'<span></span>'}</div>`).join('')}
+    ${pend.map(j=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span><img class="av" data-uid="${esc(j.id)}" alt="">${nm(j.id)}${j.note?`<br><small class="note">${esc(j.note)}</small>`:''}</span>${tpill('승인 대기','ty')}<span class="rowx"><button class="btn sm ng" data-act="vjno" data-v="${esc(j.id)}">거절</button><button class="btn sm pri" data-act="vjok" data-v="${esc(j.id)}">승인</button></span></div>`).join('')}
     ${!accts.length&&!pend.length?'<p class="note">연결된 계정이 없습니다</p>':''}</div>`:''}
-  </div>`:'<div class="card empty"><b>왼쪽에서 업체를 고르세요</b></div>';
- paint(`<div class="ph"><div><h1>업체정보·담당자</h1><p class="lead">${vend?'회사 정보와 공종별 담당자를 입력합니다':'업체를 고르면 공종별 담당자가 나옵니다. 담당자는 업체가 직접 입력합니다'}</p></div></div>
- ${vend?form:`<div class="up" style="grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)"><div class="card"><label for="v-find" class="lb">업체 찾기</label><input id="v-find" type="search" value="${esc(A.vq)}" placeholder="업체명 또는 사업자등록번호" autocomplete="off"><div id="vlist"></div></div>${form}</div>`}`,'ven');
+  </div>`:'<div class="card wform empty" id="v-form"><span class="wtag">작성창</span><br>위 목록에서 업체를 고르면 여기에 업체 정보와 공종별 담당자가 나옵니다</div>';
+ paint(`<div class="ph"><div><h1>업체정보·담당자</h1><p class="lead">${vend?'회사 정보와 공종별 담당자를 입력합니다':'위에는 업체 목록, 아래는 고른 업체의 작성창입니다. 담당자는 업체가 직접 입력합니다'}</p></div></div>
+ ${vend?form:`<div class="tw"><div class="tbar"><h2 class="tbh">업체 목록 <small class="note">${all.length}곳</small></h2><input id="v-find" type="search" value="${esc(A.vq)}" placeholder="업체명 또는 사업자등록번호로 찾기" autocomplete="off" aria-label="업체 찾기"></div>
+ <table class="tbl stack"><thead><tr><th>업체명</th><th>사업자등록번호</th><th>계약 공종</th><th class="r">담당자</th><th>사이트 계정</th><th>입력</th></tr></thead><tbody id="vlist"></tbody></table></div>${form}`}`,'ven');
  vList();
 }
 function vList(){const e=$('#vlist');if(!e)return;const q=A.vq||'';
  const all=A.vendors.slice().sort((a,b)=>a.name.localeCompare(b.name,'ko')),list=q.trim()?vendMatch(q):all;
- e.innerHTML=`${list.length?`<ul class="todo" style="margin-top:10px">${list.map(v=>{const w=A.joins.filter(j=>j.role==='vendor'&&j.vendor===v.name).length,n=(v.contacts||[]).filter(c=>c.name||c.email).length;return`<li><button data-act="vsel" data-v="${esc(v.id)}" style="${v.id===A.vf?.id?'background:var(--soft)':''}"><span><b style="font-weight:500">${esc(v.name)}</b></span>${w?`<span class="pill" style="--c:var(--accink)">계정 신청 ${w}</span>`:`<span class="pill" style="--c:var(--${n?'ok':'mut'})">${n?'입력됨':'입력 전'}</span>`}<small>${esc(vTrades(v).join(', ')||'계약 없음')}</small></button></li>`}).join('')}</ul>`:'<p class="note">찾는 업체가 없습니다. 업체는 계약 현황에서 계약할 때 등록됩니다</p>'}`}
+ e.innerHTML=list.length?list.map(v=>{const w=A.joins.filter(j=>j.role==='vendor'&&j.vendor===v.name).length,n=(v.contacts||[]).filter(c=>c.name||c.email).length,ac=Object.values(A.cfg.members||{}).filter(x=>x.role==='vendor'&&x.vendor===v.name).length;
+  return`<tr class="ck${v.id===A.vf?.id?' on':''}" data-act="vsel" data-v="${esc(v.id)}"><td data-l="업체명"><b style="font-weight:500">${esc(v.name)}</b></td><td class="num" data-l="사업자등록번호">${esc(v.bizNo||'-')}</td><td data-l="계약 공종">${esc(vTrades(v).join(', ')||'계약 없음')}</td><td class="r num" data-l="담당자">${n}명</td><td data-l="사이트 계정">${ac?`사용 ${ac}명 `:''}${w?tpill('신청 '+w+'건','ty'):''}${!ac&&!w?'<span style="color:var(--mut)">없음</span>':''}</td><td data-l="입력">${tpill(n?'입력됨':'입력 전',n?'tb':'ty')}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">찾는 업체가 없습니다. 업체는 계약 현황에서 계약할 때 등록됩니다</td></tr>'}
 async function venSave(b){
  const f=A.vf,name=f.name.trim();if(!name)return toast('업체명을 적어 주세요');
  if(digits(f.bizNo)&&!bizOK(f.bizNo))return toast('사업자등록번호가 맞지 않습니다');
@@ -1190,16 +1260,16 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
  if(a==='ist'){if(location.hash!=='#ilog')A.ilq='';A.ilf=v;location.hash=navOK('ilog')?'ilog':'inspect';render();return}
  if(a==='site'){A.site=v;try{localStorage.setItem('jo_site',v)}catch(x){}return render()}
  if(a==='rf'){A.rf=v;A.rstage='';return reqView()}if(a==='tr'){A.trade=v;return matView()}
- if(a==='photo')return showPhoto(v);if(a==='lbclose'){$('#lb').hidden=true;return}if(a==='xlreg')return dlReg();if(a==='xllog')return dlLog();if(a==='xlmat')return dlMatXl();if(a==='subzip')return dlSubZip(v);if(a==='vzip')return dlVendorZip(A.rgv);if(a==='ix')return ixAct(v,t.dataset.m,t.dataset.q,t);if(a==='nin')return newIn(t);if(a==='fb')return fbSheet();if(a==='fbsend')return fbSend(t);if(a==='backup')return backup();if(a==='fbdone'){try{await docRef('feedback',v).update({status:t.dataset.s})}catch(x){toast(dbErr(x))}return}if(a==='xlt')return xlTemplate(A._itv.v,[...new Set(A._itv.tr.map(x=>x.t))]);if(a==='xlclear'){A.xl=null;return itemView()}if(a==='xlgo')return xlGo(t,A._itv.tr);if(a==='ilf'){A.ilf=v;return ilogView()}if(a==='tr2'){A.trade=v;return regView()}
- if(a==='svsite'){A.sfDirty=false;A.sf=svFrom(v);return supvView()}if(a==='svadd'){A.sfDirty=true;A.sf.members.push(svBlank());return supvView()}if(a==='svdel'){A.sfDirty=true;A.sf.members.splice(+v,1);if(!A.sf.members.length)A.sf.members.push(svBlank());return supvView()}if(a==='svsave')return supvSave(t);
- if(a==='cmail'){t.disabled=true;await sendMail(v);t.disabled=false;return}
- if(a==='vsel'){A.vsel=v;A.vf=vfFrom(A.vendors.find(x=>x.id===v));return venView()}if(a==='vnew'){const q=A.vq||'',isNum=/^[\d\s-]+$/.test(q)&&digits(q);A.vsel='new';A.vf=vfFrom(null);if(isNum)A.vf.bizNo=fmtBiz(q);else A.vf.name=q.trim();return venView()}
+ if(a==='photo')return showPhoto(v);if(a==='lbclose'){$('#lb').hidden=true;return}if(a==='xlreg')return dlReg();if(a==='xllog')return dlLog();if(a==='xlmat')return dlMatXl();if(a==='subzip')return dlSubZip(v);if(a==='vzip')return dlVendorZip(A.rgv||mem()?.vendor);if(a==='ix')return ixAct(v,t.dataset.m,t.dataset.q,t);if(a==='nin')return newIn(t);if(a==='fb')return fbSheet();if(a==='fbsend')return fbSend(t);if(a==='backup')return backup();if(a==='fbdone'){try{await docRef('feedback',v).update({status:t.dataset.s})}catch(x){toast(dbErr(x))}return}if(a==='xlt')return xlTemplate(A._itv.v,[...new Set(A._itv.tr.map(x=>x.t))]);if(a==='xlclear'){A.xl=null;return itemView()}if(a==='xlgo')return xlGo(t,A._itv.tr);if(a==='ilf'){A.ilf=v;return ilogView()}if(a==='tr2'){A.trade=v;return regView()}
+ if(a==='svsite'){A.sfDirty=false;A.sf=svFrom(v);supvView();return goForm('sv-form')}if(a==='svadd'){A.sfDirty=true;A.sf.members.push(svBlank());return supvView()}if(a==='svdel'){A.sfDirty=true;A.sf.members.splice(+v,1);if(!A.sf.members.length)A.sf.members.push(svBlank());return supvView()}if(a==='svsave')return supvSave(t);
+ if(a==='go'){location.hash=v;return}if(a==='cmail'){t.disabled=true;await sendMail(v);t.disabled=false;return}
+ if(a==='vsel'){A.vsel=v;A.vf=vfFrom(A.vendors.find(x=>x.id===v));venView();return goForm('v-form')}if(a==='vnew'){const q=A.vq||'',isNum=/^[\d\s-]+$/.test(q)&&digits(q);A.vsel='new';A.vf=vfFrom(null);if(isNum)A.vf.bizNo=fmtBiz(q);else A.vf.name=q.trim();return venView()}
  if(a==='vgo'){A.vsel=v;A.vf=vfFrom(A.vendors.find(x=>x.id===v));return}
  if(a==='iadd'){const [cid,tr]=v.split('|');A.itf={...itBlank(),contractId:cid,trade:tr};return itemView()}if(a==='iedit'){const i=A.items.find(x=>x.id===v);if(i)A.itf={...itBlank(),...i};return itemView()}if(a==='icancel'){A.itf=null;return itemView()}if(a==='isave')return itemSave(v==='more',t);if(a==='idel'){if(A.conf!=='i'+v){A.conf='i'+v;return itemView()}A.conf='';return itemDel(v)}if(a==='ipick'){A.ivid=v;A.iq='';A.itf=null;return itemView()}
  if(a==='cvpick'){A.cf.vid=v;const vv=A.vendors.find(x=>x.id===v);if(vv&&!A.cf.email)A.cf.email=mailable(vv)[0]?.email||'';return conView()}if(a==='cvclear'){A.cf.vid='';A.cf.find='';return conView()}
  if(a==='rowadd'){const L=rowArr(v);L.push(blankCt());return venView()}
  if(a==='vcadd'){const L=A.vf.contacts;let k=-1;L.forEach((c,i)=>{if((c.trade||'공통')===v)k=i});L.splice(k+1,0,{...blankCt(),trade:v});A.painted='';venView();setTimeout(()=>$('#vc-'+(k+1)+'-name')?.focus(),0);return}if(a==='rowdel'){const [pre,i]=v.split('|');const L=rowArr(pre);L.splice(+i,1);if(!L.length)L.push(blankCt());return venView()}if(a==='vsave')return venSave(t);if(a==='vjok')return vJoin(v,true,t);if(a==='vjno')return vJoin(v,false,t);if(a==='vmdel'){if(A.conf!=='vm'+v){A.conf='vm'+v;return venView()}A.conf='';return saveCfg(c=>{delete c.members[v];return c},'계정 연결을 끊었습니다')}
- if(a==='csave'||a==='cdone')return conSave(a,t);if(a==='cedit'){const c=A.contracts.find(x=>x.id===v);if(!c)return;A.cf={...cfInit(),site:c.site,trades:[...(c.trades||[c.trade]).filter(Boolean)],vname:c.vendor||'',name:c.name||'',date:c.date||today(),deadline:c.deadline||'',email:c.email||'',edit:c.id};return conView()}if(a==='cnew'){A.cf=null;return conView()}
+ if(a==='csave'||a==='cdone')return conSave(a,t);if(a==='cedit'){const c=A.contracts.find(x=>x.id===v);if(!c)return;A.cf={...cfInit(),site:c.site,trades:[...(c.trades||[c.trade]).filter(Boolean)],vname:c.vendor||'',name:c.name||'',date:c.date||today(),deadline:c.deadline||'',email:c.email||'',edit:c.id};conView();return goForm('c-form')}if(a==='cnew'){A.cf=null;return conView()}if(a==='cgo'){if(A.cf?.edit)A.cf=null;conView();return goForm('c-form','#c-vname')}
  if(a==='remind')return remindVendor(v,t);
  if(a==='login')return signIn(v);if(a==='logout')return signOut();if(a==='addacct')return addAcct(t);if(a==='outbox')return outboxSheet();
  if(a==='reset'){if(A.conf!=='reset'){A.conf='reset';toast('한 번 더 누르면 이 PC의 테스트 데이터가 모두 지워집니다 (되돌릴 수 없음)');setTimeout(()=>{if(A.conf==='reset')A.conf=''},6000);return}A.conf='';t.disabled=true;try{await DB.resetAll();toast('테스트 데이터를 모두 지웠습니다');setTimeout(()=>location.reload(),800)}catch(x){t.disabled=false;toast(dbErr(x))}return}
