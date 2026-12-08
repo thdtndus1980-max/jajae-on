@@ -104,14 +104,20 @@ const H=(act,text,note)=>({at:T(),uid:A.uid||'',role:R()||'',act,text,note:note|
 function conn(t,c){const e=$('#conn');e.textContent=t;e.style.setProperty('--c',`var(--${c})`)}
 
 /* ---------- 렌더 ---------- */
-function paint(html,key){const ae=document.activeElement,id=ae&&ae.id,ss=ae&&ae.selectionStart,SPS='#view .split .tw,#view .sp-form',keep=A.painted===key?$$(SPS).map(e=>e.scrollTop):null;$('#view').innerHTML=html;A.painted=key;addHelp($('#view'));fitSplit();if(keep)$$(SPS).forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});
+function paint(html,key){const ae=document.activeElement,id=ae&&ae.id,ss=ae&&ae.selectionStart,SPS='#view .split .tw,#view .sp-form',keep=A.painted===key?$$(SPS).map(e=>e.scrollTop):null;$('#view').innerHTML=html;A.painted=key;addHelp($('#view'));fitSplit();requestAnimationFrame(()=>fitSplit());if(keep)$$(SPS).forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});
  if(id){const e=document.getElementById(id);if(e&&e!==document.body){e.focus();try{if(ss!=null)e.setSelectionRange(ss,ss)}catch(x){}}}names()}
 const center=(t,l)=>`<div class="center card"><h1>${t}</h1><p class="lead">${l}</p></div>`;
 /* 위 목록(고정) · 아래 작성창(스크롤) 구역 (2026-12-08). 넓은 화면에서 높이를 창에 맞추고 두 구역이 따로 스크롤. 목록은 접어서 작성창을 크게 봄 */
 const spBtn=k=>{const s=!!(A.spShut||{})[k];return`<button class="btn sm sp-tg" data-act="sptg" data-v="${k}" aria-expanded="${!s}">${s?'목록 펼치기':'목록 접기'}</button>`};
 const split=(k,top,form)=>form?`<div class="split${(A.spShut||{})[k]?' shut':''}"><div class="sp-top">${top}</div><div class="sp-form">${form}</div></div>`:top;
-function fitSplit(){const e=$('#view .split');if(!e)return;const on=innerWidth>900&&innerHeight>=560;e.classList.toggle('fit',on);if(!on)return;const tb=e.querySelector('.sp-top .tbar');if(tb)e.style.setProperty('--tbh',tb.offsetHeight+'px');e.style.setProperty('--sph',Math.max(380,innerHeight-(e.getBoundingClientRect().top+scrollY)-16)+'px')}
-addEventListener('resize',()=>fitSplit());
+function fitSplit(){const e=$('#view .split');if(!e)return;const top=e.querySelector('.sp-top');if(top)top.style.maxHeight='';const on=innerWidth>900&&innerHeight>=560;e.classList.toggle('fit',on);if(!on)return;const tb=e.querySelector('.sp-top .tbar');if(tb)e.style.setProperty('--tbh',tb.offsetHeight+'px');const H=Math.max(380,innerHeight-(e.getBoundingClientRect().top+scrollY)-16);e.style.setProperty('--sph',H+'px');
+ /* 위 목록 높이를 줄 경계에 맞춥니다: 화면 높이의 42% 안에서 마지막으로 다 보이는 줄까지. 글이 줄 중간에서 잘리지 않게 */
+ const tw=top&&!e.classList.contains('shut')&&top.querySelector('.tw'),rows=tw?[...tw.querySelectorAll('tbody tr')]:[];if(!rows.length)return;
+ const cap=H*.42,ext=tw.offsetHeight-tw.clientHeight;if(!e._ro&&window.ResizeObserver){const tbl=tw.querySelector('table');if(tbl){e._ro=new ResizeObserver(()=>requestAnimationFrame(fitSplit));e._ro.observe(tbl)}}
+ if(tw.scrollHeight+ext<=cap){top.style.maxHeight='none';return}
+ const y0=tw.getBoundingClientRect().top-tw.scrollTop,bs=rows.map(r=>r.getBoundingClientRect().bottom-y0);let k=bs.filter(b=>b<=cap).length;if(k<2&&bs.length>1&&bs[1]<=H*.5)k=2;
+ top.style.maxHeight=Math.ceil(bs[Math.max(1,k)-1]+ext-tw.clientTop)+'px'}
+addEventListener('resize',()=>fitSplit());document.fonts?.ready.then(()=>fitSplit());addEventListener('load',()=>fitSplit());
 const VIEWS={supv:supvView,vendors:venView,contracts:conView,dashboard:dash,items:itemView,approvals:reqView,submit:submitView,register:regView,istat:matView,inspect:inspView,ilog:ilogView,manage:manage};
 const ALIAS={requests:'approvals',materials:'istat'};
 const isWon=()=>['admin','writer','qa','pm','sup'].includes(R());
@@ -370,14 +376,21 @@ function submitView(){
 /* 원청용 서류 제출 화면: 업체별 제출 대기·기한 지남·보완 요청을 보고, 제출 요청 메일을 다시 보내거나 대신 올립니다 */
 function submitViewW(){
  const all=vis(),L=all.filter(s=>['req','fix'].includes(s.stage)),over=L.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()),fix=L.filter(s=>s.stage==='fix'),sent=all.filter(s=>!['req','fix'].includes(s.stage));
- const byV={};for(const s of L)(byV[s.vendor]=byV[s.vendor]||[]).push(s);const vs=Object.keys(byV).sort((a,b)=>a.localeCompare(b,'ko'));
+ /* 위 숫자 칸 = 거르기. A.sbF: ''(전체) · wait(제출 대기) · fix(보완 요청) · done(제출 완료). 같은 칸을 다시 누르면 전체 */
+ const F=A.sbF||'',FL={wait:'업체 제출 대기',fix:'보완 요청 중',done:'제출 완료'};
+ const LL=F==='done'?[]:F?L.filter(s=>F==='wait'?s.stage==='req':s.stage==='fix'):L;
+ const kb=(k,c,l,n,sub,hot)=>`<button type="button" class="k${hot?' hot':''}" data-act="sbf" data-v="${k}" aria-pressed="${F===k}" title="누르면 아래 목록에 이 건만 보입니다" style="--c:var(--${c})"><span>${l}</span><b>${n}</b><small>${sub}</small></button>`;
+ const doneT=list=>`<div class="tw"><table class="tbl stack"><thead><tr><th>협력업체</th><th>공종</th><th>자재업체</th><th>자재</th><th>상태</th><th class="r">갱신</th></tr></thead><tbody>${list.map(s=>`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td>${esc(s.vendor)}</td><td>${esc(s.trade)}</td><td>${esc(s.maker||'-')}</td><td>${esc(s.mat)}</td><td>${pill(s.stage)}</td><td class="r num">${s.updatedAt?fd(s.updatedAt):''}</td></tr>`).join('')}</tbody></table></div>`;
+ const sentS=sent.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ const byV={};for(const s of LL)(byV[s.vendor]=byV[s.vendor]||[]).push(s);const vs=Object.keys(byV).sort((a,b)=>a.localeCompare(b,'ko'));
  paint(`<div class="ph"><div><h1>승인서류 제출 현황 <small class="note" style="font-size:15px">원청 화면</small></h1><p class="lead">업체가 공종·자재업체별로 내야 할 서류의 제출 상태입니다. 기한이 지난 건은 빨간색으로 보입니다. 업체에게서 서류를 따로 받았다면 원청이 대신 올릴 수 있습니다</p></div><a class="btn" href="#approvals">공급원승인 현황으로</a></div>
- <div class="kpis"><div class="k hot"><span style="--c:var(--ty)">업체 제출 대기</span><b>${L.length-fix.length}</b><small>기한 지남 ${over.length}건</small></div><div class="k"><span style="--c:var(--tr)">보완 요청 중</span><b>${fix.length}</b><small>업체 재제출 대기</small></div><div class="k"><span style="--c:var(--tb)">제출 완료</span><b>${sent.length}</b><small>AI 1차 검토 이후 단계</small></div></div>
- ${vs.length?vs.map(v=>{const rows=byV[v].sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9')),n=new Set(mailable(A.vendors.find(x=>x.name===v)).map(x=>x.email)).size,last=Math.max(0,...rows.map(s=>s.remindAt||0));
+ <div class="kpis">${kb('wait','ty','업체 제출 대기',L.length-fix.length,`기한 지남 ${over.length}건`,1)}${kb('fix','tr','보완 요청 중',fix.length,'업체 재제출 대기')}${kb('done','tb','제출 완료',sent.length,'AI 1차 검토 이후 단계')}</div>
+ <div id="sbl">${F?`<div class="sbfbar"><span><b>${FL[F]}</b> 건만 보는 중</span><button class="btn sm" data-act="sbf" data-v="">전체 보기</button></div>`:''}
+ ${F==='done'?(sent.length?`<div class="card"><h2 style="margin:0 0 10px">제출 완료 <small class="note">${sent.length}건 · 진행 상황은 공급원승인 현황에서 봅니다</small></h2>${doneT(sentS)}</div>`:'<div class="card empty"><b>제출 완료된 건이 없습니다</b></div>'):vs.length?vs.map(v=>{const rows=byV[v].sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9')),n=new Set(mailable(A.vendors.find(x=>x.name===v)).map(x=>x.email)).size,last=Math.max(0,...rows.map(s=>s.remindAt||0));
   return`<div class="card vgroup"><div class="ch"><div><h2>${esc(v)} <small class="note">${rows.length}건</small></h2><p class="note" style="margin:2px 0 0">메일 받을 담당자 ${n}명${last?` · 마지막 요청 메일 ${esc(ft(last))}`:''}</p></div>${A.mcp&&isW()?`<button class="btn sm" data-act="remind" data-v="${esc(v)}">제출 요청 메일 다시 보내기</button>`:''}</div>
   <div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>공종</th><th>자재업체</th><th>자재</th><th>구분</th><th class="r">기한</th><th></th></tr></thead><tbody>${rows.map(s=>{const o=s.stage==='req'&&s.deadline&&s.deadline<today();return`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td>${esc(s.trade)}</td><td>${esc(s.maker||'-')}</td><td>${esc(s.mat)}</td><td>${pill(s.stage)}${s.stage==='fix'&&s.fixNote?`<br><small class="note">${esc(s.fixNote.slice(0,40))}</small>`:''}</td><td class="r num" style="color:var(--${o?'ng':'ink'})">${esc(s.deadline||'-')}${o?' 지남':''}</td><td class="r">${canAct(s)?'<span class="btn sm">대신 올리기</span>':''}</td></tr>`}).join('')}</tbody></table></div></div>`}).join('')
- :'<div class="card empty"><b>업체가 낼 서류가 없습니다</b><p class="note">계약을 완료하고 업체가 자재를 등록하면 공종·자재업체별 제출 건이 여기에 생깁니다</p></div>'}
- ${sent.length?`<div style="margin-top:22px">${fold('sw-done',`<h3>제출 완료 <small>${sent.length}건 · 진행 상황은 공급원승인 현황에서 봅니다</small></h3>`,`<div class="tw"><table class="tbl stack"><thead><tr><th>협력업체</th><th>공종</th><th>자재업체</th><th>자재</th><th>상태</th><th class="r">갱신</th></tr></thead><tbody>${sent.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,40).map(s=>`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td>${esc(s.vendor)}</td><td>${esc(s.trade)}</td><td>${esc(s.maker||'-')}</td><td>${esc(s.mat)}</td><td>${pill(s.stage)}</td><td class="r num">${s.updatedAt?fd(s.updatedAt):''}</td></tr>`).join('')}</tbody></table></div>`)}</div>`:''}`,'submit');
+ :F?`<div class="card empty"><b>${FL[F]} 건이 없습니다</b></div>`:'<div class="card empty"><b>업체가 낼 서류가 없습니다</b><p class="note">계약을 완료하고 업체가 자재를 등록하면 공종·자재업체별 제출 건이 여기에 생깁니다</p></div>'}
+ ${!F&&sent.length?`<div style="margin-top:22px">${fold('sw-done',`<h3>제출 완료 <small>${sent.length}건 · 진행 상황은 공급원승인 현황에서 봅니다</small></h3>`,doneT(sentS.slice(0,40)))}</div>`:''}</div>`,'submit');
 }
 async function remindVendor(vname,b){const vv=A.vendors.find(x=>x.name===vname),L=vis().filter(s=>s.vendor===vname&&['req','fix'].includes(s.stage));if(!L.length)return;
  const cs=[...new Set(L.map(s=>s.contractId).filter(Boolean))].map(id=>A.contracts.find(c=>c.id===id)).filter(Boolean);
@@ -1449,6 +1462,7 @@ async function unDemo(){let n=0;for(const [col,L] of [['subs',A.subs],['mats',A.
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t){if(e.target.closest('#drop'))$('#f-file')?.click();return}
  const a=t.dataset.act,v=t.dataset.v;
  if(a==='bulkreq')return dlBulkReq();if(a==='aixl')return dlAiXl(v);if(a==='aixlall')return dlAiXlAll();if(a==='bulkinsp')return dlBulkInsp();
+ if(a==='sbf'){A.sbF=A.sbF===v?'':v;render();if(A.sbF&&innerWidth<=900)setTimeout(()=>$('#sbl')?.scrollIntoView({behavior:'smooth',block:'start'}),0);return}
  if(a==='sptg'){A.spShut={...(A.spShut||{}),[v]:!(A.spShut||{})[v]};const sp=t.closest('.split');if(sp){sp.classList.toggle('shut',A.spShut[v]);t.textContent=A.spShut[v]?'목록 펼치기':'목록 접기';t.setAttribute('aria-expanded',String(!A.spShut[v]));fitSplit()}return}
  if(a==='openq'){const [mi,qi]=v.split('|');A.sheet={t:'q',id:mi,q:qi};A.sheetVer='';return refreshSheet(true)}if(a==='planv'){A.sheet={t:'p',v};A.sheetVer='';return refreshSheet(true)}if(a==='pzip')return dlPhotoZip(v,t.dataset.t||'');if(a==='inf'){A.inf=v;return inspView()}
  if(a==='open')return openSub(v);if(a==='openm')return openMat(v);if(a==='close')return closeSheet();

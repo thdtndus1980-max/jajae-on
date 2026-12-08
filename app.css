@@ -429,3 +429,9 @@ tr.alarmrow td{background:color-mix(in srgb,var(--tr) 6%,var(--card))}
 .view:has(.split.fit){padding-bottom:16px}
 .alarm.late{background:color-mix(in srgb,var(--ty) 14%,var(--card));border-color:color-mix(in srgb,var(--ty) 50%,var(--line))}
 .alarm.late b{color:var(--tyi,var(--ink))}
+/* 승인서류 제출(원청): 위 숫자 칸 = 거르기 버튼 */
+button.k{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+button.k:hover{border-color:color-mix(in srgb,var(--c,var(--ink)) 50%,var(--line))}
+button.k[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c,var(--ink)),var(--sh)}
+button.k.hot[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ty),var(--sh)}
+.sbfbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 14px;background:var(--soft);border-radius:12px;font-size:14px}
