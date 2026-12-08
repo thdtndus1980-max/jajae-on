@@ -180,7 +180,9 @@ const ai={
       const ok=items.filter(x=>x.status==='적합').length;
       return{items,tests:[],summary:`${NOTE} 체크리스트 ${items.length}개 중 ${ok}개 서류를 찾았습니다.`,verdict:ok===items.length&&items.length?'적합':'보완필요'};
     }
-    if(opts.kind==='inv'){const has=names.length>0;
+    if(opts.kind==='inv'){const has=names.length>0,bad=names.some(n=>/부적합|불일치/.test(n));
+      /* 테스트: 파일 이름에 '부적합'이나 '불일치'가 들어 있으면 부적합으로 판정 (원청 알림 확인용) */
+      if(bad)return{extracted:{site:'',vendor:'',maker:'',items:[]},checks:['현장명 일치','승인 자재 일치','승인 업체 일치','규격 일치','수량 확인','반입일 확인'].map((k,i)=>({k,status:i===3?'부적합':'적합',note:i===3?'테스트: 파일 이름에 부적합 표시가 있어 규격 불일치로 판정':'테스트'})),verdict:'부적합',summary:`${NOTE} 송장 ${names.length}건. 규격이 승인 내용과 다릅니다.`};
       return{extracted:{site:'',vendor:'',maker:'',items:[]},checks:['현장명 일치','승인 자재 일치','승인 업체 일치','규격 일치','수량 확인','반입일 확인'].map(k=>({k,status:has?'적합':'확인필요',note:has?'테스트: 송장 파일이 올라온 것만 확인':'송장 파일이 없습니다'})),verdict:has?'적합':'확인필요',summary:`${NOTE} 송장 ${names.length}건.`};
     }
     if(opts.kind==='pack'){const n=c.photos||0;

@@ -61,7 +61,7 @@ const HELP={'c-vname':'처음 계약하는 업체면 이름만 적으면 함께 
 'q-date':'달력에서 고릅니다','q-qty':'숫자와 단위를 함께 적습니다. 예: 120 m³, 24 ton','q-note':'예: 로트 번호, 차량번호 12가3456','q-file':'송장이나 시험성적서가 있으면 올립니다',
 'n-mat':'승인자재 대장에 있는 자재만 고를 수 있습니다','n-date':'달력에서 고릅니다','n-qty':'숫자와 단위를 함께 적습니다. 예: 120 m³','n-note':'예: 로트 번호, 차량번호 12가3456',
 'rq':'자재명, 업체명, 현장, 요청번호 일부를 적으면 바로 걸러집니다','rq2':'자재명, 업체명, 규격 일부를 적습니다','mq':'자재명이나 업체명 일부를 적습니다','ilq':'자재, 업체, 메모 일부를 적습니다'};
-function addHelp(root){for(const [id,t] of Object.entries(HELP)){const e=root.querySelector('#'+CSS.escape(id));if(!e||e.dataset.h)continue;e.dataset.h=1;const h=document.createElement('small');h.className='help';h.textContent=t;(e.closest('.drop,.cam')||e).after(h)}}
+function addHelp(root){for(const [id,t] of Object.entries(HELP)){const e=root.querySelector('#'+CSS.escape(id));if(!e||e.dataset.h||e.type==='hidden')continue;e.dataset.h=1;const h=document.createElement('small');h.className='help';h.textContent=t;(e.closest('.drop,.cam')||e).after(h)}}
 
 /* ---------- 상태 ---------- */
 const A={stamps:[],supv:[],sf:null,fb:[],items:[],itf:null,ivid:'',iq:'',cf:null,vf:null,rstage:'',vq:'',vendors:[],vsel:'',mcp:null,contracts:[],db:null,user:null,assets:null,sample:null,dl:null,me:null,uid:null,owner:false,cfg:undefined,subs:[],mats:[],joins:[],myJoin:undefined,site:'all',rf:'act',q:'',trade:'all',mf:'all',mq:'',files:[],skipped:[],refiles:[],sheet:null,sheetVer:'',memo:{},painted:'',jedit:false,conf:'',err:'',busy:'',fold:{}};
@@ -134,7 +134,7 @@ function top(){
  if(A.site!=='all'&&!ss.some(s=>s.id===A.site))A.site='all';
  $('#site').innerHTML=`<option value="all">전체 현장${ss.length?` · ${ss.length}곳`:''}</option>`+ss.map(s=>`<option value="${esc(s.id)}" ${s.id===A.site?'selected':''}>${esc(s.name)}</option>`).join('');
  $('#sitef').hidden=!m||!A.cfg;$('#nav').hidden=!m||!A.cfg;
- $('#bdg').textContent=m?((todoSubs().length+todoInsp().length)||''):'';
+ $('#bdg').textContent=m?(todoSubs().length||''):'';{const b2=$('#bdg2');if(b2){b2.textContent=m?(todoInsp().length||''):'';b2.classList.toggle('red',!!(m&&isW()&&visM().some(x=>reqs(x).some(q=>q.stage==='inv'&&q.alarm))))}}
  {const da=$('[data-v=dashboard]'),lb=R()==='vendor'?'우리 회사 대시보드':'전사 대시보드';if(da&&da.lastChild.textContent!==lb)da.lastChild.textContent=lb}$('[data-v=manage]').hidden=!A.owner;$('[data-v=contracts]').hidden=!m||R()==='sup';$('[data-v=vendors]').hidden=!m||R()==='sup';$('[data-v=supv]').hidden=!m||R()==='vendor';{const lg=$('#colog'),id=A.cfg?.logo?.id;if(lg){lg.hidden=!id;if(id&&lg.dataset.id!==id){lg.dataset.id=id;fileImg(lg,id)}}}$('[data-v=items]').hidden=!m||R()==='sup';$('[data-v=submit]').hidden=!canSubmit();$$('#nav a').forEach(a=>{if(m&&!navOK(a.dataset.v))a.hidden=true});$$('#nav .ng-h').forEach(g=>{g.hidden=!g.nextElementSibling||[...g.parentElement.querySelectorAll(`a[data-g="${g.dataset.g}"]`)].every(a=>a.hidden)});
  {const wh=A.me?`<img src="${esc(A.me.avatarUrl)}" alt=""><div style="flex:1"><b>${esc(A.me.name||'나')}</b><small>${esc(m?ROLE[m.role]+(m.vendor?' · '+m.vendor:''):'승인 대기')}</small></div><button class="btn sm" data-act="logout" title="다른 계정으로 들어가기">계정 바꾸기</button>`:'';if($('#whome').dataset.h!==wh){$('#whome').dataset.h=wh;$('#whome').innerHTML=wh}}
  $('#obbtn').hidden=!A.me||!A.mcp?.test;
@@ -188,8 +188,8 @@ function venDash(){
  const todo=[...sFix.map(s=>li('open',s.id,esc(s.mat||s.maker||'자재'),esc(s.maker||''),pill('fix'),`${esc(sname(s.site))} · ${esc(s.trade)}${s.fixNote?' · '+esc(s.fixNote.slice(0,50)):''}`)),
   ...need.map(({c,t})=>li('go','#items',esc(t)+' 자재 등록',esc(c.name||''),tpill('자재 등록 필요','ty'),`${esc(sname(c.site))} · 기한 ${esc(c.deadline||'-')}`)),
   ...sReq.sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9')).map(s=>{const o=s.deadline&&s.deadline<today();return li('open',s.id,esc(s.mat||s.maker||'자재'),esc(s.maker||''),pill('req'),`${esc(sname(s.site))} · ${esc(s.trade)} · <span style="color:var(--${o?'tr':'mut'})">기한 ${esc(s.deadline||'-')}${o?' 지남':''}</span>`)}),
-  ...qInv.map(([x,q])=>li('openm',x.id,esc(x.name)+' 송장·사진 올리기',esc(q.qty||''),ipill('inv'),`${esc(sname(x.site))} · 반입 ${esc(q.date||'')}`))];
- const wip=[...sWip.map(s=>li('open',s.id,esc(s.mat||s.maker||'자재'),esc(s.maker||''),pill(s.stage),`${esc(sname(s.site))} · ${esc(s.trade)}`)),...qJoint.map(([x,q])=>li('openm',x.id,esc(x.name)+' 검수',esc(q.qty||''),ipill(q.stage),`${esc(sname(x.site))} · 반입 ${esc(q.date||'')}`))];
+  ...qInv.map(([x,q])=>li('openq',x.id+'|'+q.id,esc(x.name)+' 송장·사진 올리기',esc(q.qty||''),qpill(q),`${esc(sname(x.site))} · 반입 ${esc(q.date||'')}`))];
+ const wip=[...sWip.map(s=>li('open',s.id,esc(s.mat||s.maker||'자재'),esc(s.maker||''),pill(s.stage),`${esc(sname(s.site))} · ${esc(s.trade)}`)),...qJoint.map(([x,q])=>li('openq',x.id+'|'+q.id,esc(x.name)+' 검수',esc(q.qty||''),ipill(q.stage),`${esc(sname(x.site))} · 반입 ${esc(q.date||'')}`))];
  paint(`<div class="ph"><div><h1>${esc(V||'우리 회사')} 할 일</h1><p class="lead">계약 → 자재 등록 → 서류 제출 → 공급원 승인 → 자재 반입 → 검수 순서입니다 · ${fy(T())} 현재</p></div>${sReq.length+sFix.length?'<a class="btn pri" href="#submit">서류 제출하기</a>':need.length?'<a class="btn pri" href="#items">자재 등록하기</a>':''}</div>
  <div class="kpis">
   <div class="k hot"><span style="--c:var(--ty)">지금 해야 할 일</span><b>${todoN}</b><small>${over?`제출 기한 지남 ${over}건`:'자재 등록 · 서류 제출 · 보완 · 송장'}</small></div>
@@ -217,7 +217,7 @@ function dash(){
  const c=(...st)=>subs.filter(s=>st.includes(s.stage)).length,ci=st=>allQ.filter(q=>q.stage===st).length;
  const G1=G1of(subs);
  const G2=G2of(mats);
- const t1=subs.length,t2=allQ.length,mx1=Math.max(1,...G1.map(x=>x.n)),mx2=Math.max(1,...G2.map(x=>x.n));
+ const t1=subs.length,t2=allQ.length,nbad=subs.filter(s=>g1(s).bad).length;
  const ap=mats.filter(m=>m.appr==='승인').length,cd=mats.filter(m=>m.appr==='조건부').length;
  const fin=subs.filter(s=>s.doneAt&&s.createdAt),avg=fin.length?(fin.reduce((t,s)=>t+(s.doneAt-s.createdAt),0)/fin.length/864e5):null;
  const ng=ci('ng'),ngRate=t2?ng/t2*100:0,mine=todoSubs().length+todoInsp().length;
@@ -226,9 +226,10 @@ function dash(){
  const sd=mySites().filter(s=>A.site==='all'||s.id===A.site).map(s=>{const m=mats.filter(x=>x.site===s.id),q=m.flatMap(reqs);return{id:s.id,n:s.name,a:m.filter(x=>x.appr==='승인').length,c:m.filter(x=>x.appr==='조건부').length,p:subs.filter(x=>x.site===s.id&&!['done','cond'].includes(x.stage)).length,r:q.length,g:q.filter(x=>x.stage==='ng').length}});
  const smx=Math.max(1,...sd.map(x=>x.a+x.c));
  const td={};for(const m of mats)td[m.trade]=(td[m.trade]||0)+1;const tdat=Object.entries(td).sort((a,b)=>b[1]-a[1]).slice(0,10),tmx=Math.max(1,...tdat.map(x=>x[1]));
- const tl=[...todoSubs().map(s=>({t:'s',id:s.id,a:s.mat,b:s.vendor,st:pill(s.stage),c:`${sname(s.site)} · ${s.no||s.id}`,at:s.updatedAt||0})),...todoInsp().map(([m,q])=>({t:'m',id:m.id,a:m.name+' 검수',b:q.qty||'',st:ipill(q.stage),c:`${sname(m.site)} · ${q.date||''}`,at:q.at||0}))].sort((a,b)=>b.at-a.at).slice(0,7);
- const stepRow=(G,mx,key)=>`<div class="steps2" style="--n:${G.length}">${G.map((x,i)=>`<button class="s2 ${x.c==='tr'?'bad sep':''}" title="${esc(x.t||'')}" data-act="${key}" data-v="${x.k.join?x.k.join(','):x.k}" style="--c:var(--${x.c})"><span class="sl">${x.l}</span><b>${x.n}</b><span class="pb"><i style="width:${x.n/mx*100}%"></i></span></button>`).join('')}</div>`;
+ const tl=[...todoSubs().map(s=>({t:'s',id:s.id,a:s.mat,b:s.vendor,st:spill(s),c:`${sname(s.site)} · ${s.no||s.id}`,at:s.updatedAt||0})),...todoInsp().map(([m,q])=>({t:'q',id:m.id+'|'+q.id,a:m.name+' 검수',b:q.qty||'',st:qpill(q),c:`${sname(m.site)} · ${q.date||''}`,at:q.alarm?9e15:(q.at||0)}))].sort((a,b)=>b.at-a.at).slice(0,7);
+ const alarms=isW()?allQ.filter(q=>q.stage==='inv'&&q.alarm):[];
  paint(`<div class="ph"><div><h1>${esc(title)}</h1><p class="lead">${esc(where)} · ${fy(T())} 현재</p></div>${canSubmit()?'<a class="btn pri" href="#submit">새 승인 요청</a>':''}</div>
+ ${alarms.length?`<div class="alarm"><b>송장 부적합 알림 ${alarms.length}건</b> AI가 업체 송장이 승인 내용과 다르다고 판정했습니다. <a href="#inspect">자재검수에서 확인</a></div>`:''}
  <div class="kpis">
   <div class="k hot"><span style="--c:var(--ty)">내 처리 대기</span><b>${mine}</b><small>${esc(ROLE[R()])} 기준</small></div>
   <div class="k"><span style="--c:var(--tb)">승인 자재</span><b>${ap}</b><small>조건부 ${cd}품목 별도</small></div>
@@ -237,8 +238,8 @@ function dash(){
   <div class="k"><span style="--c:var(--mut)">평균 승인 소요</span><b>${avg==null?'-':avg.toFixed(1)+'일'}</b><small>제출부터 감리 승인까지</small></div>
  </div>
  <div class="flow">
-  <div class="grp"><div class="gh"><span class="tag0">1</span><h2>공급원 승인 단계</h2><span class="tot">전체 <b>${t1}</b>건 · 서류 제출 대기 <b>${c('req')}</b>건 · 진행 중 <b>${t1-c('done','cond','req')}</b>건 · 제출 기한 지남 <b style="color:var(--ng)">${subs.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()).length}</b>건</span></div>${stepRow(G1,mx1,'st')}${waitBox(W1of(subs),1)}</div>
-  <div class="grp"><div class="gh"><span class="tag0">2</span><h2>반입검수 단계</h2><span class="tot">반입 예정 <b>${ci('plan')}</b>건 · 송장 검증 <b>${ci('inv')}</b>건 · 감리 처리 대기 <b>${ci('req')+ci('pass')}</b>건</span></div>${stepRow(G2,mx2,'ist')}${waitBox(W2of(mats),2)}</div>
+  <div class="grp"><div class="gh"><span class="tag0">1</span><h2>공급원 승인 단계</h2><span class="tot">전체 <b>${t1}</b>건 · 부적합·보완 <b style="color:var(--tr)">${nbad}</b>건 · 제출 기한 지남 <b style="color:var(--tr)">${subs.filter(s=>s.stage==='req'&&s.deadline&&s.deadline<today()).length}</b>건</span></div>${stepRow(G1,'st')}${waitBox(W1of(subs),1)}</div>
+  <div class="grp"><div class="gh"><span class="tag0">2</span><h2>반입검수 단계</h2><span class="tot">반입 예정 <b>${ci('plan')}</b>건 · 송장 검증 <b>${ci('inv')}</b>건 · 감리 처리 대기 <b>${ci('req')+ci('pass')}</b>건</span></div>${stepRow(G2,'ist')}${waitBox(W2of(mats),2)}</div>
  </div>
  ${t1+t2===0?`<div class="card"><h2>시작하기</h2><p class="note">계약 현황에서 계약을 완료하고, 협력업체 계정이 자재를 등록해 승인서류를 올리면 이곳이 채워집니다. 관리 화면에서 예시 데이터를 넣으면 바로 살펴볼 수 있습니다.</p></div>`:''}
  <div class="g2">
@@ -249,7 +250,7 @@ function dash(){
    tdat.length?`<div class="fun">${tdat.map(([t,n])=>`<div class="fr" style="--c:var(--ink)"><span style="font-size:13px">${esc(t)}</span><div class="bt"><i style="width:${n/tmx*100}%"></i></div><b>${n}</b></div>`).join('')}</div>`:'<p class="note">승인된 자재가 아직 없습니다</p>')}</div>
   </div>
   <div class="card"><div class="ch"><h2>내 처리 대기</h2><span class="note" style="margin:0">${mine}건</span></div>
-   ${tl.length?`<ul class="todo">${tl.map(x=>`<li><button data-act="${x.t==='s'?'open':'openm'}" data-v="${esc(x.id)}"><span>${esc(x.a)} <small>${esc(x.b)}</small></span>${x.st}<small>${esc(x.c)}</small></button></li>`).join('')}</ul>`:'<p class="note">처리할 건이 없습니다</p>'}
+   ${tl.length?`<ul class="todo">${tl.map(x=>`<li><button data-act="${x.t==='s'?'open':'openq'}" data-v="${esc(x.id)}"><span>${esc(x.a)} <small>${esc(x.b)}</small></span>${x.st}<small>${esc(x.c)}</small></button></li>`).join('')}</ul>`:'<p class="note">처리할 건이 없습니다</p>'}
   </div>
  </div>`,'dash');
 }
@@ -259,7 +260,7 @@ function reqView(){
  if(R()==='vendor')return venReqView();
  const subs=vis(),mine=todoSubs().length,act=subs.filter(s=>!['done','cond'].includes(s.stage)).length,fin=subs.length-act;
  const seg=[['mine','내 처리 대기',mine],['act','진행 중',act],['fin','완료',fin],['all','전체',subs.length]];
- const stLab=A.rstage==='req'?'서류 제출 대기':A.rstage?G1of(subs).find(g=>g.k.join(',')===A.rstage)?.l:'';
+ const stLab=A.rstage==='bad'?'모든 단계의 부적합·보완':A.rstage?(G1of(subs).find(g=>g.k===A.rstage.replace('!',''))?.l||'')+(A.rstage.endsWith('!')?' · 부적합·보완만':''):'';
  paint(`<div class="ph"><div><h1>공급원승인 현황</h1><p class="lead">서류 요청부터 감리 승인까지 모든 업체의 진행 상황입니다</p></div>${canSubmit()?'<a class="btn pri" href="#submit">서류 제출</a>':''}</div>
  ${pipe1()}
  <div class="tw"><div class="tbar"><div class="seg" role="tablist">${seg.map(x=>`<button role="tab" data-act="rf" data-v="${x[0]}" aria-selected="${!A.rstage&&A.rf===x[0]}">${x[1]} <b>${x[2]}</b></button>`).join('')}</div>
@@ -269,9 +270,9 @@ function reqView(){
  rtb();
 }
 function rtb(){const q=A.q.trim().toLowerCase(),mine=new Set(todoSubs().map(s=>s.id));
- const stg=A.rstage?A.rstage.split(','):null,rows=vis().filter(x=>(stg?stg.includes(x.stage):A.rf==='all'||(A.rf==='act'?!['done','cond'].includes(x.stage):A.rf==='fin'?['done','cond'].includes(x.stage):A.rf==='mine'?mine.has(x.id):x.stage===A.rf))&&(!q||[x.no,x.mat,x.vendor,sname(x.site),x.trade,x.spec].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ const stg=A.rstage||null,rows=vis().filter(x=>(stg?(stg==='bad'?!!g1(x).bad:stIn(x,stg)):A.rf==='all'||(A.rf==='act'?!['done','cond'].includes(x.stage):A.rf==='fin'?['done','cond'].includes(x.stage):A.rf==='mine'?mine.has(x.id):x.stage===A.rf))&&(!q||[x.no,x.mat,x.vendor,sname(x.site),x.trade,x.spec].join(' ').toLowerCase().includes(q))).sort((a,b)=>(g1(b).bad?1:0)-(g1(a).bad?1:0)||(b.updatedAt||0)-(a.updatedAt||0));
  $('#rtb').innerHTML=rows.length?rows.map(x=>{const it=x.ai?.items||[],ok=it.filter(a=>a.status==='적합').length;
-  return`<tr class="ck" data-act="open" data-v="${esc(x.id)}"><td class="id">${esc(x.no||x.id)}</td><td><b style="font-weight:500">${esc(x.mat)}</b>${x.spec?`<br><small style="color:var(--mut)">${esc(x.spec)}</small>`:''}</td><td>${esc(x.vendor)}</td><td>${esc(sname(x.site))}<br><small style="color:var(--mut)">${esc(x.trade)}</small></td><td class="num">${x.rev||1}차</td><td>${x.stage==='req'?`<span style="color:var(--${x.deadline&&x.deadline<today()?'ng':'mut'})">기한 ${esc(x.deadline||'-')}</span>`:x.ai?`<span class="sc" style="--c:var(--${x.ai.verdict==='적합'?'tb':'tr'})"><span class="bt"><i style="width:${it.length?ok/it.length*100:0}%"></i></span><span class="num">${ok}/${it.length}</span></span>`:'<span style="color:var(--mut)">검토 전</span>'}</td><td>${pill(x.stage)}</td><td class="r num">${x.updatedAt?fd(x.updatedAt):''}</td></tr>`}).join(''):`<tr><td colspan="8" class="empty">조건에 맞는 요청이 없습니다</td></tr>`}
+  return`<tr class="ck" data-act="open" data-v="${esc(x.id)}"><td class="id">${esc(x.no||x.id)}</td><td><b style="font-weight:500">${esc(x.mat)}</b>${x.spec?`<br><small style="color:var(--mut)">${esc(x.spec)}</small>`:''}</td><td>${esc(x.vendor)}</td><td>${esc(sname(x.site))}<br><small style="color:var(--mut)">${esc(x.trade)}</small></td><td class="num">${x.rev||1}차</td><td>${x.stage==='req'?`<span style="color:var(--${x.deadline&&x.deadline<today()?'ng':'mut'})">기한 ${esc(x.deadline||'-')}</span>`:x.ai?`<span class="sc" style="--c:var(--${x.ai.verdict==='적합'?'tb':'tr'})"><span class="bt"><i style="width:${it.length?ok/it.length*100:0}%"></i></span><span class="num">${ok}/${it.length}</span></span>`:'<span style="color:var(--mut)">검토 전</span>'}</td><td>${spill(x)}</td><td class="r num">${x.updatedAt?fd(x.updatedAt):''}</td></tr>`}).join(''):`<tr><td colspan="8" class="empty">조건에 맞는 요청이 없습니다</td></tr>`}
 
 /* ---------- 파일 처리 ---------- */
 const LIB={};const load=src=>LIB[src]||(LIB[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete LIB[src];rej(new Error('lib'))};document.head.append(s)}));
@@ -401,7 +402,8 @@ function openMat(id){A.sheet={t:'m',id};A.sheetVer='';refreshSheet(true)}
 function closeSheet(){A.sheet=null;A.refiles=[];$('#sheet').hidden=true;$('#scrim').hidden=true}
 function refreshSheet(force){if(!A.sheet)return;
  if(A.sheet.t==='s'){const s=A.subs.find(x=>x.id===A.sheet.id);if(!s)return;const v=String(s.updatedAt)+R()+(A.sample?1:0)+A.busy;if(!force&&v===A.sheetVer)return;A.sheetVer=v;subSheet(s)}
- else{const m=A.mats.find(x=>x.id===A.sheet.id);if(!m)return;const v=String(m.updatedAt)+R()+A.busy;if(!force&&v===A.sheetVer)return;A.sheetVer=v;matSheet(m)}
+ else if(A.sheet.t==='p'){const S=A.sheet,v='p'+visM().filter(x=>x.vendor===S.v).reduce((a,x)=>a+(x.updatedAt||0),0)+R();if(!force&&v===A.sheetVer)return;A.sheetVer=v;planSheet(S.v)}
+ else{const S=A.sheet,m=A.mats.find(x=>x.id===S.id);if(!m)return;const q=S.t==='q'?reqs(m).find(x=>x.id===S.q):null;if(S.t==='q'&&!q)return closeSheet();const v=S.t+String(m.updatedAt)+R()+A.busy;if(!force&&v===A.sheetVer)return;A.sheetVer=v;if(q)inspSheet(m,q);else matSheet(m)}
  addHelp($('#sheet'));$('#sheet').hidden=false;$('#scrim').hidden=false;names()}
 const memoBox=(id,label,ph)=>`<label for="memo" class="lb">${label}</label><textarea id="memo" data-k="${esc(id)}" placeholder="${ph||''}">${esc(A.memo[id]||'')}</textarea>`;
 function subSheet(s){
@@ -443,7 +445,7 @@ async function act(v,btn){
   if(v==='supmail'){await mailSub(id);btn.disabled=false;return}
   if(v==='runai'){A.busy='AI가 서류를 검토하는 중입니다';refreshSheet(true);try{await runAI(id,t=>{A.busy=t;refreshSheet(true)});toast('AI 1차 검토를 마쳤습니다')}catch(e){toast(aiErr(e))}A.busy='';refreshSheet(true);return}
   if(v==='skipai')await go(c=>({stage:'review',_h:H('skipai','AI 검토 없이 원청 검토로 넘김')}),'원청 검토로 넘겼습니다');
-  if(v==='fix')await go(c=>({stage:'fix',fixNote:memo,_h:H('fix','보완 요청',memo)}),'협력업체에 보완을 요청했습니다');
+  if(v==='fix')await go(c=>({stage:'fix',fixFrom:'ai',fixNote:memo,_h:H('fix','보완 요청',memo)}),'협력업체에 보완을 요청했습니다');
   if(v==='up')await go(c=>({stage:'qa',line:{writer:{uid:A.uid,at:T()}},_h:H('up','내부 결재 상신',memo)}),'품질팀장에게 상신했습니다');
   if(v==='qaok')await go(c=>({stage:'pm',line:{...c.line,qa:{uid:A.uid,at:T()}},_h:H('qa','검토 완료',memo)}),'현장소장에게 넘겼습니다');
   if(v==='pmok')await go(c=>({stage:'ready',line:{...c.line,pm:{uid:A.uid,at:T()}},_h:H('pm','현장소장 승인',memo)}),'내부 결재가 끝났습니다');
@@ -454,7 +456,7 @@ async function act(v,btn){
   if(['done','cond','rej'].includes(v)){
    const rf=$('#replyfile')?.files?.[0];let extra=[];if(rf&&A.assets){A.busy='회신 문서 저장 중';refreshSheet(true);const fs=[];await expand([rf],fs);extra=await uploadAll(fs,0,'reply');A.busy=''}
    const label=v==='done'?'감리 승인':v==='cond'?'감리 조건부 승인':'감리 반려';
-   const s=await go(c=>({stage:v==='rej'?'fix':v,...(v==='rej'?{fixNote:'감리 반려: '+memo,line:{}}:{doneAt:T(),supBy:A.uid,supRole:R(),cond:v==='cond'?memo:''}),files:[...(c.files||[]),...extra],_h:H(v,(c.supMode==='offline'?'(오프라인 회신 등록) ':'')+label,memo)}),label+' 처리했습니다');
+   const s=await go(c=>({stage:v==='rej'?'fix':v,...(v==='rej'?{fixNote:'감리 반려: '+memo,fixFrom:'sup',line:{}}:{doneAt:T(),supBy:A.uid,supRole:R(),cond:v==='cond'?memo:''}),files:[...(c.files||[]),...extra],_h:H(v,(c.supMode==='offline'?'(오프라인 회신 등록) ':'')+label,memo)}),label+' 처리했습니다');
    if(v!=='rej')await upsertMat({...s,id},v==='cond'?'조건부':'승인');
   }
   if(v==='resub'){if(!A.refiles.length){btn.disabled=false;return toast('제출할 서류를 골라 주세요')}
@@ -469,7 +471,7 @@ async function upsertMat(s,appr){if(s.items?.length){for(const it of s.items){co
  const base={site:s.site,trade:s.trade,name:s.mat,spec:s.spec||'',vendor:s.vendor,appr,cond:appr==='조건부'?(s.cond||''):'',approvedAt:T(),subId:s.id,updatedAt:T()};
  if(ex)await docRef('mats',ex.id).update(base);else await docRef('mats',s.id).set({...base,reqs:[],createdAt:T()})}
 
-/* ---------- 자재검수: 반입 가능 자재(승인현황) ---------- */
+/* ---------- 자재검수: 반입 가능 자재(자재검수현황) · 반입 계획 등록 ---------- */
 const canStart=m=>isW()||isOwnV(m);
 function matView(){
  const q=(A.mq||'').trim().toLowerCase();
@@ -478,15 +480,16 @@ function matView(){
  const tOrd=t=>{const i=trades().indexOf(t);return i<0?999:i};
  const last=m=>{const r=reqs(m);return r[r.length-1]};
  const vk=Object.keys(byV).sort((a,b)=>a.localeCompare(b,'ko'));
+ const vbar=v=>{const L=Object.values(byV[v]).flat();return`<div class="rowx vbar">${L.some(canStart)?`<button class="btn sm pri" data-act="planv" data-v="${esc(v)}">+ 반입 계획 등록</button>`:''}${A.dl?`<button class="btn sm" data-act="pzip" data-v="${esc(v)}">이 업체 송장·사진 전체 ZIP</button>`:''}</div>`};
  const lg=`<div class="mlegend">${tlegend()}${vk.length>1?foldAll('mv-'):''}</div>`;
  /* 업체마다 접어 두고 제목 줄에 공종과 상태 개수만 보여 줌. 업체가 하나뿐이거나 찾는 중이면 열어 둠 */
  const vsum=L=>{const n=st=>L.filter(m=>{const r=reqs(m);return st==='in'?r.some(q=>q.stage==='inv'):st==='plan'?!r.some(q=>q.stage==='inv')&&r.some(q=>q.stage==='plan'):!r.some(q=>['inv','plan'].includes(q.stage))}).length;
   return[['in','송장 검증','var(--tg)'],['plan','반입 예정','var(--ty)'],['acc','반입 계획 전','var(--line)']].map(([k,l,c])=>{const x=n(k);return x?`<span class="vst" style="--c:${c}">${l} ${x}</span>`:''}).join('')};
- paint(`<div class="ph"><div><h1>승인현황 <small class="note" style="font-size:15px">반입 가능 자재</small></h1><p class="lead">${R()==='vendor'?'우리 회사가 승인받은 자재가 공종별로 자동으로 들어옵니다. ':'감리 승인(조건부 포함)을 받은 자재가 업체별·공종별로 자동으로 들어옵니다. '}이 목록에 있는 자재만 현장반입이 가능합니다.</p></div>${A.dl?'<button class="btn" data-act="xlmat">엑셀 내려받기</button>':''}</div>
+ paint(`<div class="ph"><div><h1>자재검수현황 <small class="note" style="font-size:15px">반입 가능 자재</small></h1><p class="lead">${R()==='vendor'?'우리 회사가 승인받은 자재가 공종별로 자동으로 들어옵니다. ':'감리 승인(조건부 포함)을 받은 자재가 업체별·공종별로 자동으로 들어옵니다. '}이 목록에 있는 자재만 현장반입이 가능합니다. 행을 누르면 반입 계획 등록 창이 열리고, 송장·사진은 업체별·공종별로 한꺼번에 내려받습니다.</p></div>${A.dl?'<button class="btn" data-act="xlmat">엑셀 내려받기</button>':''}</div>
  ${pipe2()}
  <div class="bar"><input id="mq" type="search" placeholder="자재, 업체, 자재업체, 규격으로 찾기" value="${esc(A.mq||'')}"></div>${lg}
  ${vk.length?vk.map(v=>{const ts=Object.keys(byV[v]).sort((a,b)=>tOrd(a)-tOrd(b)),L=Object.values(byV[v]).flat();return`<div class="card vgroup">${fold('mv-'+v+(q?'-q':''),`<h2>${esc(v)} <small class="note">${L.length}종</small></h2><span class="fnote">${ts.map(esc).join(' · ')}</span>${vsum(L)}`,
-  ts.map(t=>`<h4 class="tg">${esc(t)}</h4><div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>자재</th><th>승인 규격</th><th>자재업체</th>${A.site==='all'?'<th>현장</th>':''}<th>승인</th><th class="r">반입</th><th>최근 검수</th><th class="r">상태</th></tr></thead><tbody>
+  vbar(v)+ts.map(t=>`<h4 class="tg">${esc(t)}${A.dl?`<button class="lk" data-act="pzip" data-v="${esc(v)}" data-t="${esc(t)}">이 공종 송장·사진 ZIP</button>`:''}</h4><div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>자재</th><th>승인 규격</th><th>자재업체</th>${A.site==='all'?'<th>현장</th>':''}<th>승인</th><th class="r">반입</th><th>최근 검수</th><th class="r">상태</th></tr></thead><tbody>
   ${byV[v][t].map(m=>{const l=last(m);return`<tr class="ck" data-act="openm" data-v="${esc(m.id)}"><td><b style="font-weight:500">${esc(m.name)}</b>${m.cond?`<br><small style="color:var(--mut)">조건: ${esc(m.cond)}</small>`:''}</td><td>${esc(m.spec||'-')}</td><td>${esc(m.maker||m.vendor)}</td>${A.site==='all'?`<td>${esc(sname(m.site))}</td>`:''}<td>${tpill(m.appr==='조건부'?'조건부 승인':'승인','tb')}</td><td class="r num">${reqs(m).length}건</td><td>${l?ipill(l.stage):'<span class="note" style="margin:0">반입 전</span>'}</td><td class="r">${mbtn(m)}</td></tr>`}).join('')}
   </tbody></table></div>`).join(''),{open:!!q||vk.length===1})}</div>`}).join(''):'<div class="card empty"><b>반입 가능한 자재가 없습니다</b><p class="note">공급원 승인에서 감리 승인이 끝난 자재가 여기에 자동으로 들어옵니다</p></div>'}`,'mat');
 }
@@ -509,22 +512,22 @@ function icard(m,q,full){
  const k=IIDX[q.stage]??0,can=canInsp(m,q),w=isW(),sup=R()==='sup',busy=A.ibusy===q.id,ng=q.stage==='ng';
  const B=(a,l,cls='')=>`<button class="btn sm ${cls}" data-act="ix" data-v="${a}" data-m="${esc(m.id)}" data-q="${esc(q.id)}" ${busy?'disabled':''}>${l}</button>`;
  const up=(st,lab)=>st==='inv'?`<label class="cam"><input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple hidden data-up="inv|${esc(m.id)}|${esc(q.id)}"><span class="btn sm">${lab}</span></label>`:`<label class="cam"><input type="file" accept="image/*" capture="environment" multiple hidden data-up="${st}|${esc(m.id)}|${esc(q.id)}"><span class="btn sm dk">카메라로 찍기</span></label><label class="cam"><input type="file" accept="image/*" multiple hidden data-up="${st}|${esc(m.id)}|${esc(q.id)}"><span class="btn sm">사진 파일 올리기</span></label>`;
- const NEXT={inv:w?'송장과 하역·포장 사진을 올리고 \'AI 검증\'을 누른 뒤, 감리에 검수요청을 보냅니다':'송장과 하역·포장 사진을 올립니다. 원청이 확인한 뒤 감리에 검수요청을 보냅니다',
+ const NEXT={inv:w?(q.alarm?'AI가 송장이 승인 내용과 다르다고 판정했습니다. 송장을 확인하고 부적합 처리하거나, 문제없으면 감리에 검수요청을 보냅니다':q.vreqAt?'업체 송장이 적합해 검수 요청이 왔습니다. 확인 뒤 감리에 검수요청을 보냅니다':'업체가 송장과 하역·포장 사진을 올리는 것이 원칙입니다. 업체 대신 원청이 올릴 수도 있습니다'):(q.alarm?'송장이 승인 내용과 다릅니다. 맞는 송장을 다시 올려 주세요. 원청에 알림이 갔습니다':q.vreqAt?'송장이 적합해 원청에 검수 요청이 갔습니다. 원청이 감리에 검수요청을 보냅니다':'반입일에 송장과 하역·포장 사진을 올립니다. 송장을 올리면 AI가 바로 확인하고, 적합하면 원청에 검수 요청이 자동으로 갑니다'),
   req:'원청과 감리가 함께 포장을 풀어 규격을 확인하고, 사진을 찍어 올린 뒤 합동 검수 결과를 등록합니다',
   pass:sup?'합동 검수가 끝났습니다. 승인하면 원청에 통보됩니다':'감리 회신을 받으면 승인 회신을 등록합니다'};
  const memo=`<input class="qmemo" data-q="${esc(q.id)}" value="${esc((A.qm||{})[q.id]||'')}" placeholder="의견 (부적합이면 사유 필수)">`;
  const legacy=q.photos?.length?`<div class="isec"><h4>검수 사진</h4>${thumbs(q)}</div>`:'';
  /* 이미 지나간 단계(송장 검증, 합동 검수)는 접어 두고 제목 줄에 요약만 보여 줌. 지금 단계와 승인 단계는 펼친 채로 둠 */
  const cur=ng?(q.ngAt??0):k,isx=(i,title,body)=>i<Math.min(cur,3)?fold('q'+q.id+'-'+i,`<h4>${title}</h4>`,body,{cls:'isec'}):`<div class="isec"><h4>${title}</h4>${body}</div>`;
- let h=`<div class="card icard"><div class="rowx" style="justify-content:space-between"><div><b>${esc(m.name)}</b> <small class="note">${esc(m.spec||'')}</small><br><small class="note">${esc(m.vendor)}${m.maker&&m.maker!==m.vendor?' · 자재업체 '+esc(m.maker):''} · ${esc(sname(m.site))} · ${esc(q.date||'')} 반입 ${esc(q.qty||'')}</small></div>${ipill(q.stage)}</div>
+ let h=`<div class="card icard"><div class="rowx" style="justify-content:space-between"><div><b>${esc(m.name)}</b> <small class="note">${esc(m.spec||'')}</small><br><small class="note">${esc(m.vendor)}${m.maker&&m.maker!==m.vendor?' · 자재업체 '+esc(m.maker):''} · ${esc(sname(m.site))} · ${esc(q.date||'')} 반입 ${esc(q.qty||'')}</small></div>${qpill(q)}</div>
  <div class="steps" style="--n:5">${ISTEPS.map((s,i)=>`<div class="${i<k||q.stage==='ok'?'d':''} ${i===k?(q.stage==='plan'?'c pl':'c'):''}${ng&&i===(q.ngAt??0)?' c f':''}"><i></i>${s[1]}</div>`).join('')}</div>
  ${can&&NEXT[q.stage]?`<div class="nextstep"><b>지금 할 일</b> ${esc(NEXT[q.stage])}</div>`:''}${q.note?`<p class="note" style="margin:0 0 8px">${esc(q.note)}</p>`:''}${busy?`<div class="hint">${esc(A.ibmsg||'처리 중')}</div>`:''}`;
  // 반입 계획 (노랑)
  if(q.stage==='plan'){const cp=isW()||isOwnV(m);h+=`<div class="isec plansec"><h4>반입 계획</h4><div class="meta" style="margin:0"><div><span>반입 예정일</span><b>${esc(q.date)}</b></div><div><span>반입 수량</span><b>${esc(q.qty||'-')}</b></div>${q.loc?`<div><span>검수 위치</span>${esc(q.loc)}</div>`:''}</div><p class="note" style="margin:8px 0 0">반입일(${esc(md(q.date))})이 되면 자동으로 송장 검증 단계로 넘어갑니다</p>${cp?`<div class="rowx" style="margin-top:8px">${B('plancancel',A.conf==='pc'+q.id?'한 번 더 누르면 취소':'계획 취소','ng')}</div>`:''}</div>`}
  // 반입일 송장 검증 (초록) + 하역·포장 사진
- if(k>=1||ng&&((q.invFiles||[]).length||(q.packPhotos||[]).length)){h+=isx(1,`반입일 송장 검증 <small class="note">송장 ${(q.invFiles||[]).length}건 · 하역·포장 사진 ${(q.packPhotos||[]).length}장${q.invAI?' · 송장 AI '+esc(q.invAI.verdict):''}${q.packAI?' · 포장 AI '+esc(q.packAI.verdict):''}</small>`,`${fileList(q.invFiles)}${capThumbs(q.packPhotos)}${aiMini(q.invAI,'송장 AI 검증')}${aiMini(q.packAI,'하역·포장 AI 검증')}
+ if(k>=1||ng&&((q.invFiles||[]).length||(q.packPhotos||[]).length)){h+=isx(1,`반입일 송장 검증 <small class="note">송장 ${(q.invFiles||[]).length}건 · 하역·포장 사진 ${(q.packPhotos||[]).length}장${q.invAI?' · 송장 AI '+esc(q.invAI.verdict):''}${q.packAI?' · 포장 AI '+esc(q.packAI.verdict):''}</small>`,`${q.stage==='inv'&&q.alarm?`<div class="alarm sm"><b>송장 부적합 알림</b>${esc(ft(q.alarm.at))} · 원청에 알림이 갔습니다</div>`:q.stage==='inv'&&q.vreqAt?`<div class="okline">송장 적합 → 원청에 검수 요청 · ${esc(ft(q.vreqAt))}</div>`:''}${fileList(q.invFiles)}${capThumbs(q.packPhotos)}${aiMini(q.invAI,'송장 AI 검증')}${aiMini(q.packAI,'하역·포장 AI 검증')}
  ${q.stage==='inv'&&can?`<div class="upgrid"><div><span class="lb">① 송장 (PDF·사진)</span><div class="rowx">${up('inv',q.invFiles?.length?'송장 더 올리기':'송장 올리기')}</div></div><div><span class="lb">② 하역·포장 사진</span><div class="rowx">${up('pack')}</div></div></div>
-  ${(q.invFiles?.length||q.packPhotos?.length)&&A.sample?`<div class="rowx" style="margin-top:8px">${B('allai',q.invAI||q.packAI?'AI 다시 검증':'AI 검증 (송장 + 하역·포장)')}</div>`:''}<small class="help">송장은 규격별 수량이 보이게, 사진은 하역 장면·포장 상태·제품 표시(라벨·KS 마크)가 보이게 올립니다. AI가 승인 자재·업체·현장과 포장 상태를 함께 확인합니다</small>
+  ${(q.invFiles?.length||q.packPhotos?.length)&&(A.sample||isOwnV(m))?`<div class="rowx" style="margin-top:8px">${A.sample?B('allai',q.invAI||q.packAI?'AI 다시 검증':'AI 검증 (송장 + 하역·포장)'):''}${!w&&isOwnV(m)&&q.invFiles?.length&&!q.vreqAt&&!q.alarm?B('vreq','원청에 검수 요청','pri'):''}</div>`:''}<small class="help">송장은 규격별 수량이 보이게, 사진은 하역 장면·포장 상태·제품 표시(라벨·KS 마크)가 보이게 올립니다. AI가 승인 자재·업체·현장과 포장 상태를 함께 확인합니다</small>
   ${w?`<div class="rowx" style="margin-top:10px">${memo}</div><div class="rowx" style="margin-top:8px">${B('ng','부적합','ng')}${B('toreq','감리에 검수요청 보내기 (원청→감리)','pri')}</div>`:''}`:''}`)}
  // 검수요청 → 원청·감리 합동 검수 (규격 확인 사진)
  if(k>=2||ng&&q.reqAt){h+=isx(2,`검수요청 · 원청·감리 합동 검수 <small class="note">${q.reqAt?esc(ft(q.reqAt))+' 요청':''}${q.docNo?' · '+esc(q.docNo):''} · 규격 확인 사진 ${(q.specPhotos||[]).length}장</small>`,`
@@ -552,26 +555,66 @@ function newInForm(list,fixed,fk){const ms=list.filter(canStart);if(!ms.length)r
  <div class="w"><label for="n-note">메모</label><input id="n-note" placeholder="예: 차량 2대, 오전 9시 도착"></div>
  </div><div class="btns"><button class="btn pri" data-act="nin" style="flex:1">반입 계획 등록</button></div>`;
  return`<div class="card plancard">${fk?fold(fk.k,'<h2>반입 계획 등록</h2>',body,{open:fk.open}):'<h2>반입 계획 등록</h2>'+body}</div>`}
+/* 자재검수현황에서 행을 누르면 뜨는 창: 반입 계획 등록이 맨 위, 승인 정보는 접어 둠, 아래에 이 자재의 반입 기록 */
 function matSheet(m){
- const rs=[...reqs(m)].reverse();
- $('#sheet').innerHTML=`<div class="sh"><div><span class="id">${esc(sname(m.site))} · ${esc(m.trade)}</span><h2 style="font-size:24px;margin-top:4px">${esc(m.name)}</h2><div style="margin-top:6px">${tpill(m.appr==='조건부'?'감리 조건부 승인':'감리 승인','tb')}</div></div><button class="x" data-act="close" aria-label="닫기">×</button></div>
- <div class="meta"><div><span>협력업체</span>${esc(m.vendor)}</div><div><span>자재업체</span>${esc(m.maker||m.vendor)}</div><div><span>승인 규격 (반입자재)</span>${esc(m.spec||'-')}</div><div><span>설계·시방 기준</span>${esc(m.specDesign||'-')}</div><div><span>승인일</span>${m.approvedAt?fy(m.approvedAt):''}</div><div><span>승인 요청</span>${m.subId&&A.subs.some(s=>s.id===m.subId)?`<button class="lk" data-act="open" data-v="${esc(m.subId)}">${esc(m.subId)}</button>`:'-'}</div>${m.cond?`<div style="grid-column:1/-1"><span>승인 조건</span>${esc(m.cond)}</div>`:''}</div>
- ${newInForm([m],m,{k:'nin-'+m.id,open:!rs.length})}
- <h3>반입 검수 <small>${rs.length}건</small></h3>${rs.length?rs.map(q=>icard(m,q,true)).join(''):'<p class="note">아직 반입 기록이 없습니다</p>'}`;
+ const rs=[...reqs(m)].reverse(),cs=canStart(m);
+ const meta=`<div class="meta" style="margin:0"><div><span>협력업체</span>${esc(m.vendor)}</div><div><span>자재업체</span>${esc(m.maker||m.vendor)}</div><div><span>승인 규격 (반입자재)</span>${esc(m.spec||'-')}</div><div><span>설계·시방 기준</span>${esc(m.specDesign||'-')}</div><div><span>승인일</span>${m.approvedAt?fy(m.approvedAt):''}</div><div><span>승인 요청</span>${m.subId&&A.subs.some(s=>s.id===m.subId)?`<button class="lk" data-act="open" data-v="${esc(m.subId)}">${esc(m.subId)}</button>`:'-'}</div>${m.cond?`<div style="grid-column:1/-1"><span>승인 조건</span>${esc(m.cond)}</div>`:''}</div>`;
+ $('#sheet').innerHTML=`<div class="sh"><div><span class="id">${esc(sname(m.site))} · ${esc(m.trade)} · ${esc(m.vendor)}</span><h2 style="font-size:22px;margin-top:4px">${esc(m.name)} <small class="note">${esc(m.spec||'')}</small></h2><div style="margin-top:6px">${tpill(m.appr==='조건부'?'감리 조건부 승인':'감리 승인','tb')}</div></div><button class="x" data-act="close" aria-label="닫기">×</button></div>
+ ${cs?newInForm([m],m):'<p class="note">반입 계획은 원청 또는 이 자재의 협력업체가 등록합니다</p>'}
+ <div style="margin-top:14px">${fold('mi-'+m.id,'<h4>승인 정보</h4>',meta)}</div>
+ <h3>반입 검수 기록 <small>${rs.length}건 · 누르면 검수 기록 창이 열립니다</small></h3>${rs.length?`<ul class="todo">${rs.map(q=>`<li><button data-act="openq" data-v="${esc(m.id)}|${esc(q.id)}"><span>${esc(q.date||'')} 반입 <small>${esc(q.qty||'')}</small></span>${qpill(q)}<small>송장 ${(q.invFiles||[]).length} · 하역·포장 ${(q.packPhotos||[]).length} · 검수 사진 ${(q.specPhotos||[]).length+(q.photos||[]).length}</small></button></li>`).join('')}</ul>`:'<p class="note">아직 반입 기록이 없습니다</p>'}`;
 }
+/* 업체 단위 반입 계획 창: 자재검수현황의 업체 묶음에서 '+ 반입 계획 등록' */
+function planSheet(v){
+ const L=visM().filter(m=>m.vendor===v),ps=[];for(const m of L)for(const q of reqs(m))if(q.stage==='plan')ps.push([m,q]);ps.sort((a,b)=>a[1].date.localeCompare(b[1].date));
+ $('#sheet').innerHTML=`<div class="sh"><div><span class="id">반입 계획 등록</span><h2 style="font-size:22px;margin-top:4px">${esc(v)}</h2><p class="note" style="margin:4px 0 0">승인 자재를 고르고 반입 예정일과 수량을 넣습니다. 반입일이 되면 자재검수의 송장 검증 단계로 넘어갑니다</p></div><button class="x" data-act="close" aria-label="닫기">×</button></div>
+ ${newInForm(L)||'<p class="note">이 업체에서 반입 계획을 등록할 수 있는 승인 자재가 없습니다</p>'}
+ <h3>이 업체의 반입 예정 <small>${ps.length}건</small></h3>${ps.length?`<ul class="todo">${ps.map(([m,q])=>`<li><button data-act="openq" data-v="${esc(m.id)}|${esc(q.id)}"><span>${esc(md(q.date))} · ${esc(m.name)} <small>${esc(q.qty||'')}</small></span>${qpill(q)}<small>${esc(m.trade)}${q.loc?' · '+esc(q.loc):''}</small></button></li>`).join('')}</ul>`:'<p class="note">등록된 반입 예정이 없습니다</p>'}`;
+}
+/* 자재검수 행을 누르면 뜨는 창: 그 반입 건의 검수 기록 입력 (휴대폰에서는 화면 전체) */
+function inspSheet(m,q){
+ $('#sheet').innerHTML=`<div class="sh"><div><span class="id">${esc(sname(m.site))} · ${esc(m.trade)} · ${esc(m.vendor)}</span><h2 style="font-size:22px;margin-top:4px">${esc(m.name)} 검수 기록</h2><p class="note" style="margin:4px 0 0">반입 ${esc(q.date||'')}${q.qty?' · '+esc(q.qty):''}${q.loc?' · '+esc(q.loc):''}</p></div><button class="x" data-act="close" aria-label="닫기">×</button></div>
+ ${icard(m,q,true)}
+ <p class="note" style="margin-top:12px"><button class="lk" data-act="openm" data-v="${esc(m.id)}">이 자재의 반입 계획·다른 반입 기록 보기</button></p>`;
+}
+/* 검수 상태 표시: 송장 부적합 알림은 빨강, 송장 적합으로 원청에 검수 요청된 건은 초록 */
+const qpill=q=>q.stage==='inv'&&q.alarm?tpill('송장 부적합','tr'):q.stage==='inv'&&q.vreqAt?tpill('원청 검수 요청','tg'):ipill(q.stage);
+const qnext=(m,q)=>{const w=isW();switch(q.stage){
+ case'plan':return`반입일 ${md(q.date)}에 송장 검증으로 넘어감`;
+ case'inv':return q.alarm?`<b style="color:var(--tr)">송장 부적합 · ${w?'원청 확인 필요':'맞는 송장 다시 올리기'}</b>`:q.vreqAt?(w?'<b>감리에 검수요청 보내기</b>':'원청 확인 중'):(q.invFiles||[]).length?(q.invAI?'AI '+esc(q.invAI.verdict)+(w?' · 원청 확인':''):'송장 AI 검증 대기'):(isOwnV(m)?'<b>송장·하역 사진 올리기</b>':'업체 송장·하역 사진 등록 대기');
+ case'req':return R()==='sup'||w?'<b>원청·감리 합동 검수 · 규격 사진</b>':'원청·감리 합동 검수 중';
+ case'pass':return R()==='sup'?'<b>감리 승인</b>':'감리 승인 대기';
+ case'ok':return'검수 완료';case'ng':return'<span style="color:var(--tr)">검수 부적합</span>'}return''};
 function inspView(){
- const ms=visM(),open=[],plans=[];for(const m of ms)for(const q of reqs(m))if(q.stage==='plan')plans.push([m,q]);else if(!['ok','ng'].includes(q.stage))open.push([m,q]);plans.sort((a,b)=>a[1].date.localeCompare(b[1].date));
- const ord={inv:0,req:1,pass:2};open.sort((a,b)=>(canInsp(b[0],b[1])-canInsp(a[0],a[1]))||(ord[a[1].stage]-ord[b[1].stage])||(b[1].at||0)-(a[1].at||0));
- paint(`<div class="ph"><div><h1>검수현황</h1><p class="lead">반입 예정 → 반입일 송장 검증(하역·포장 사진) → 검수요청(원청→감리) → 원청·감리 합동 검수 → 승인(감리→원청) 순서로 진행합니다. 반입 계획은 반입일 최소 하루 전에 등록합니다. 휴대폰으로 열면 바로 사진을 찍어 올릴 수 있습니다</p></div></div>
+ const ms=visM(),rows=[];for(const m of ms)for(const q of reqs(m))rows.push([m,q]);
+ const ACT=['inv','req','pass'],alarms=isW()?rows.filter(([,q])=>q.stage==='inv'&&q.alarm):[];
+ const N={todo:rows.filter(([m,q])=>canInsp(m,q)).length,act:rows.filter(([,q])=>ACT.includes(q.stage)).length,plan:rows.filter(([,q])=>q.stage==='plan').length,fin:rows.filter(([,q])=>['ok','ng'].includes(q.stage)).length};
+ const f=A.inf||(N.todo?'todo':'act'),qq=(A.inq||'').trim().toLowerCase(),ord={inv:0,req:1,pass:2};
+ const L=rows.filter(([m,q])=>(f==='todo'?canInsp(m,q):f==='act'?ACT.includes(q.stage):f==='plan'?q.stage==='plan':['ok','ng'].includes(q.stage))&&(!qq||[m.name,m.vendor,m.trade,m.maker,m.spec,q.qty,q.note,q.date].join(' ').toLowerCase().includes(qq)))
+  .sort((a,b)=>f==='plan'?a[1].date.localeCompare(b[1].date):f==='fin'?(b[1].date||'').localeCompare(a[1].date||''):((b[1].alarm?1:0)-(a[1].alarm?1:0))||(canInsp(b[0],b[1])-canInsp(a[0],a[1]))||(ord[a[1].stage]-ord[b[1].stage])||(a[1].date||'').localeCompare(b[1].date||''));
+ const seg=[['todo','내 할 일',N.todo],['act','진행 중',N.act],['plan','반입 예정',N.plan],['fin','완료·부적합',N.fin]];
+ const ph=q=>`송장 ${(q.invFiles||[]).length}<br><small style="color:var(--mut)">하역 ${(q.packPhotos||[]).length} · 검수 ${(q.specPhotos||[]).length+(q.photos||[]).length}</small>`;
+ paint(`<div class="ph"><div><h1>자재검수</h1><p class="lead">반입된 자재의 검수 기록을 입력합니다. 행을 누르면 기록 입력 창이 열리고, 휴대폰에서는 그 창에서 바로 사진을 찍어 올립니다. 반입 계획은 자재검수현황에서 등록합니다</p></div><a class="btn" href="#istat">자재검수현황 · 반입 계획</a></div>
  ${A.assets?'':'<div class="warn" style="margin-bottom:14px">이 계정에는 사진·파일 저장 권한이 없습니다. 공유 권한(직원은 기여자, 외부는 편집자)을 확인해 주세요.</div>'}
- <div class="up"><div><h2 style="margin:4px 0 10px">진행 중인 검수 <small class="note">${open.length}건</small></h2>${open.length?open.map(([m,q])=>icard(m,q,false)).join(''):'<div class="card empty">진행 중인 검수가 없습니다</div>'}${plans.length?`<div style="margin-top:18px">${fold('in-plan',`<h2>반입 예정 <small class="note">${plans.length}건</small></h2><span class="fnote">가장 가까운 반입 ${esc(md(plans[0][1].date))} · ${esc(plans[0][0].name)}</span>`,plans.map(([m,q])=>icard(m,q,false)).join(''))}</div>`:''}</div>
- <div>${newInForm(ms)||'<div class="card empty">반입 등록할 수 있는 승인 자재가 없습니다</div>'}</div></div>`,'insp');
+ ${alarms.length?`<div class="alarm"><b>송장 부적합 알림 ${alarms.length}건</b> AI가 업체 송장이 승인 내용과 다르다고 판정했습니다. 행을 눌러 송장을 확인하고, 감리에 검수요청을 보내거나 부적합 처리합니다
+  <ul>${alarms.map(([m,q])=>`<li><button class="lk" data-act="openq" data-v="${esc(m.id)}|${esc(q.id)}">${esc(m.vendor)} · ${esc(m.name)} · 반입 ${esc(q.date||'')}</button></li>`).join('')}</ul></div>`:''}
+ <div class="tw"><div class="tbar"><div class="seg" role="tablist">${seg.map(x=>`<button role="tab" data-act="inf" data-v="${x[0]}" aria-selected="${f===x[0]}">${x[1]} <b>${x[2]}</b></button>`).join('')}</div><input id="inq" type="search" placeholder="자재, 업체, 공종, 수량 찾기" value="${esc(A.inq||'')}" aria-label="찾기"></div>
+ <table class="tbl stack"><thead><tr><th class="r">반입일</th><th>협력업체 · 공종</th><th>자재</th><th>수량</th><th>송장 · 사진</th><th>단계</th><th>지금 할 일</th><th></th></tr></thead><tbody>
+ ${L.length?L.map(([m,q])=>`<tr class="ck${q.alarm&&q.stage==='inv'?' alarmrow':''}" data-act="openq" data-v="${esc(m.id)}|${esc(q.id)}"><td class="r num" data-l="반입일">${esc(q.date||'')}</td><td data-l="협력업체 · 공종">${esc(m.vendor)}<br><small style="color:var(--mut)">${esc(m.trade)}</small></td><td data-l="자재"><b style="font-weight:500">${esc(m.name)}</b>${m.spec?`<br><small style="color:var(--mut)">${esc(m.spec)}</small>`:''}</td><td data-l="수량">${esc(q.qty||'-')}</td><td data-l="송장 · 사진">${ph(q)}</td><td data-l="단계">${qpill(q)}</td><td data-l="지금 할 일">${qnext(m,q)}</td><td class="r"><span class="btn sm${canInsp(m,q)?' pri':''}">${canInsp(m,q)?'기록 입력':'보기'}</span></td></tr>`).join(''):`<tr><td colspan="8" class="empty">${f==='todo'?'지금 할 검수가 없습니다':'해당하는 검수가 없습니다'}</td></tr>`}
+ </tbody></table></div>`,'insp');
 }
+/* 송장·사진 한꺼번에 내려받기: 업체 전체 또는 업체의 한 공종. 폴더 = 공종/반입일_자재/송장·하역포장·검수사진 */
+async function dlPhotoZip(v,t){const L=visM().filter(m=>m.vendor===v&&(!t||m.trade===t)),e=[];
+ toast('송장·사진을 모으는 중입니다');
+ try{for(const m of L)for(const q of reqs(m)){const d=`${safeName(m.trade)}/${safeName(`${q.date||'날짜없음'}_${m.name}${q.qty?'_'+q.qty:''}`)}/`;
+   e.push(...await blobEntries(q.invFiles,d+'송장/'),...await blobEntries(q.packPhotos,d+'하역포장사진/'),...await blobEntries([...(q.specPhotos||[]),...(q.photos||[])],d+'검수사진/'))}
+  if(!e.length)return toast('내려받을 송장·사진이 없습니다');
+  await zipSave(`${v}${t?' '+t:''} 송장·사진 ${today()}`,e)}catch(x){toast('묶음 파일을 만들지 못했습니다')}}
 
 /* ---------- 검수 처리 ---------- */
 async function qUpdate(mid,qid,fn){const ref=docRef('mats',mid),cur=(await ref.get()),list=[...(cur.reqs||[])],i=list.findIndex(x=>x.id===qid);if(i<0)throw new Error('gone');const q=normQ({...list[i]});fn(q);list[i]=q;await ref.update({reqs:list,updatedAt:T()});return q}
 function ibusy(qid,msg){A.ibusy=qid;A.ibmsg=msg;rerenderI()}
-function rerenderI(){if(A.sheet?.t==='m')refreshSheet(true);if(A.painted==='insp'){A.painted='';inspView()}}
+function rerenderI(){if(A.sheet&&A.sheet.t!=='s')refreshSheet(true);if(A.painted==='insp'){A.painted='';inspView()}}
 async function newIn(b){const mid=$('#n-mat')?.value;if(!mid)return;const m=A.mats.find(x=>x.id===mid);if(!m||!canStart(m))return toast('승인된 자재만 반입 계획을 등록할 수 있습니다');
  const date=$('#n-date').value,qty=$('#n-qty').value.trim();if(!date)return toast('반입 예정일을 골라 주세요');if(date<tmrw())return toast('반입 계획은 반입일 최소 하루 전에 등록합니다. 내일 이후 날짜를 골라 주세요');if(!qty)return toast('반입 수량을 적어 주세요');b.disabled=true;
  try{const qid='Q'+rid()+rid(),ref=docRef('mats',mid),cur=(await ref.get());
@@ -580,7 +623,7 @@ async function newIn(b){const mid=$('#n-mat')?.value;if(!mid)return;const m=A.ma
  }catch(e){b.disabled=false;toast(e?.code?dbErr(e):'저장하지 못했습니다')}}
 async function upStage(st,mid,qid,files){if(!A.assets)return toast('파일 저장 권한이 없습니다');ibusy(qid,'올리는 중입니다');
  try{let add;if(st==='inv'){const fs=[];A.skipped=[];await expand(files,fs);add=(await uploadAll(fs,0,'inv')).map(f=>({...f,at:T()}))}else{const cap=((A.scap||{})[qid]||'').trim();add=(await upPhotos(files)).map((p,i)=>({...p,cap:cap?(files.length>1?`${cap} (${i+1})`:cap):(st==='pack'?'하역·포장 상태':'규격 확인')}))}
-  if(add.length){const key=st==='inv'?'invFiles':st==='pack'?'packPhotos':'specPhotos';await qUpdate(mid,qid,q=>{q[key]=[...(q[key]||[]),...add];q.hist=[...(q.hist||[]),H(st,`${st==='inv'?'송장':'사진'} ${add.length}건 등록`)]});toast(`${add.length}건을 올렸습니다`)}
+  if(add.length){const key=st==='inv'?'invFiles':st==='pack'?'packPhotos':'specPhotos';await qUpdate(mid,qid,q=>{q[key]=[...(q[key]||[]),...add];q.hist=[...(q.hist||[]),H(st,`${st==='inv'?'송장':'사진'} ${add.length}건 등록`)]});toast(`${add.length}건을 올렸습니다`);if(st==='inv'&&A.sample){ibusy('','');return runIAI('invai',mid,qid)}}
  }catch(e){toast(e?.code?dbErr(e):'올리지 못했습니다')}ibusy('','')}
 async function ixAct(v,mid,qid,btn){
  const m=A.mats.find(x=>x.id===mid),q=reqs(m||{}).find(x=>x.id===qid);if(!m||!q)return;const memo=((A.qm||{})[qid]||'').trim();
@@ -591,14 +634,15 @@ async function ixAct(v,mid,qid,btn){
  if(v==='pkg')return dlInspPkg(m,q);if(v==='mail')return mailInsp(mid,qid);
  if(v==='ng'&&!memo)return toast('부적합 사유를 적어 주세요');
  btn.disabled=true;
- try{if(v==='toreq'){if(!(q.invFiles||[]).length&&!confirmOnce('toreq'+qid,'송장이 없습니다. 그래도 검수요청을 보내려면 한 번 더 누르세요')){btn.disabled=false;return}
+ try{if(v==='vreq'){await qUpdate(mid,qid,x=>{x.vreqAt=T();x.vreqBy=A.uid;x.hist=[...(x.hist||[]),H('vreq','원청에 검수 요청 (업체)')]});toast('원청에 검수 요청을 보냈습니다')}
+  if(v==='toreq'){if(!(q.invFiles||[]).length&&!confirmOnce('toreq'+qid,'송장이 없습니다. 그래도 검수요청을 보내려면 한 번 더 누르세요')){btn.disabled=false;return}
    const yr=new Date().getFullYear(),seq=A.mats.filter(x=>x.site===m.site).flatMap(reqs).filter(x=>x.docNo&&x.docNo.includes(`${yr}-`)).length+1,docNo=`검수요청 제 ${yr}-${String(seq).padStart(3,'0')} 호`;
-   await qUpdate(mid,qid,x=>{x.stage='req';x.reqAt=T();x.reqBy=A.uid;x.docNo=x.docNo||docNo;x.supMode=A.cfg.inspSup||'offline';x.hist=[...(x.hist||[]),H('req',`검수요청 (원청→감리): 자재검수요청서 제출 (${x.docNo})`,memo)]});toast('감리에 검수요청을 보냈습니다. 합동 검수 단계로 넘어갑니다');
+   await qUpdate(mid,qid,x=>{x.stage='req';x.alarm=null;x.reqAt=T();x.reqBy=A.uid;x.docNo=x.docNo||docNo;x.supMode=A.cfg.inspSup||'offline';x.hist=[...(x.hist||[]),H('req',`검수요청 (원청→감리): 자재검수요청서 제출 (${x.docNo})`,memo)]});toast('감리에 검수요청을 보냈습니다. 합동 검수 단계로 넘어갑니다');
    if(A.mcp&&svRecip(m.site,'mailInsp').length){btn.disabled=false;await mailInsp(mid,qid);return}else if(A.mcp)toast('감리단·현장 정보에 감리원 이메일을 넣으면 요청서가 메일로 자동 발송됩니다')}
   if(v==='joint'){if(!(q.specPhotos||[]).length&&!confirmOnce('joint'+qid,'규격 확인 사진이 없습니다. 그래도 등록하려면 한 번 더 누르세요')){btn.disabled=false;return}
    await qUpdate(mid,qid,x=>{x.stage='pass';x.passAt=T();x.passBy=A.uid;x.passRole=R();x.hist=[...(x.hist||[]),H('pass','원청·감리 합동 검수 적합 (검수승인)',memo)]});toast(R()==='sup'?'검수승인으로 넘겼습니다. 이어서 승인할 수 있습니다':'검수승인으로 넘겼습니다. 감리 승인을 기다립니다')}
   if(v==='ok'){await qUpdate(mid,qid,x=>{x.stage='ok';x.okAt=T();x.okBy=A.uid;x.okRole=R();x.hist=[...(x.hist||[]),H('ok',(R()==='sup'?'감리 승인 (원청에 통보)':'감리 승인 회신 등록'),memo)]});toast(R()==='sup'?'승인했습니다. 원청 화면에 바로 반영됩니다':'감리 승인 회신을 등록했습니다')}
-  if(v==='ng'){await qUpdate(mid,qid,x=>{x.ngAt=IIDX[x.stage]??0;x.stage='ng';x.hist=[...(x.hist||[]),H('ng','검수 부적합',memo)]});toast('부적합 처리했습니다')}
+  if(v==='ng'){await qUpdate(mid,qid,x=>{x.ngAt=IIDX[x.stage]??0;x.stage='ng';x.alarm=null;x.hist=[...(x.hist||[]),H('ng','검수 부적합',memo)]});toast('부적합 처리했습니다')}
   if(A.qm)delete A.qm[qid];
  }catch(e){toast(dbErr(e))}btn.disabled=false;rerenderI()}
 const _co={};function confirmOnce(k,msg){if(_co[k])return true;_co[k]=1;toast(msg);setTimeout(()=>delete _co[k],6000);return false}
@@ -612,7 +656,8 @@ async function gather(files,maxImg,maxB){const texts=[],imgs=[],names=[];
 const V3=['적합','부적합','확인필요'];
 const normAI=r=>({checks:(Array.isArray(r?.checks)?r.checks:[]).slice(0,20).map(x=>({k:str(x?.k,60),status:V3.includes(x?.status)?x.status:'확인필요',note:str(x?.note,300)})),verdict:V3.includes(r?.verdict)?r.verdict:'확인필요',summary:str(r?.summary,600),extracted:r?.extracted&&typeof r.extracted==='object'?{site:str(r.extracted.site,80),vendor:str(r.extracted.vendor,80),maker:str(r.extracted.maker,80),items:(Array.isArray(r.extracted.items)?r.extracted.items:[]).slice(0,20).map(i=>({name:str(i?.name,80),spec:str(i?.spec,80),qty:str(i?.qty,40)}))}:null,at:T(),by:A.uid});
 async function runIAI(v,mid,qid){if(!A.sample)return toast(aiErr({code:'no_sample'}));
- const m=A.mats.find(x=>x.id===mid)||{id:mid,...(await docRef('mats',mid).get())},q=reqs(m).find(x=>x.id===qid)||(await docRef('mats',mid).get()).reqs.find(x=>x.id===qid);
+ /* 방금 올린 송장도 보도록 저장소에서 새로 읽음 (화면 목록은 조금 늦게 바뀜) */
+ const m0=A.mats.find(x=>x.id===mid),fr=await docRef('mats',mid).get().catch(()=>null),m=fr?{...(m0||{}),...fr,id:mid}:m0,q=m&&reqs(m).find(x=>x.id===qid);if(!q)return toast('검수 기록을 찾지 못했습니다');
  const lim=await A.sample.limits().catch(()=>null),maxImg=lim?.images?.maxCount||0,maxB=lim?.images?.maxInputBytes||2e7;
  ibusy(qid,'AI가 '+(v==='invai'?'송장을':'포장 사진을')+' 확인하는 중입니다');
  try{let prompt,g;
@@ -624,8 +669,9 @@ async function runIAI(v,mid,qid){if(!A.sample)return toast(aiErr({code:'no_sampl
    if(!A.sample.test&&!g.imgs.length)throw{code:'image_rejected'};
    prompt=`당신은 한국 건설현장 자재 반입 검수 담당자입니다. 첨부한 하역·포장 상태 사진 ${g.imgs.length}장을 보고 포장 단계 적합 여부를 판정합니다.\n\n${info}\n\n[사진 순서]\n${g.names.map((n,i)=>`${i+1}) ${(ph.find(p=>p.name===n)||{}).cap||n}`).join('\n')}\n\n[확인할 것]\n1. 포장 파손·찢김·변형이 없는가\n2. 젖음·오염·녹이 없는가\n3. 제품 표시(품명, 규격, 제조사, KS 마크·로트)가 보이고 승인 자재와 같은가\n4. 적재·결속 상태가 안전한가\n5. 하역 방법이 자재를 손상시키지 않는가\n사진으로 판단할 수 없는 항목은 "확인필요"로 둡니다.\n\n[회신 형식] JSON 하나만:\n{"checks":[{"k":"포장 파손|젖음·오염|제품 표시|적재·결속|하역 방법","status":"적합|부적합|확인필요","note":"근거 한 문장"}],"verdict":"적합|부적합|확인필요","summary":"두 문장 이내 종합 의견"}`}
   const r=await A.sample.json(prompt,{...(g.imgs.length?{images:g.imgs}:{}),kind:v==='invai'?'inv':'pack',ctx:{files:g.names,photos:(q.packPhotos||[]).length}}),ai=normAI(r);
-  await qUpdate(mid,qid,x=>{if(v==='invai'){x.invAI=ai}else{x.packAI=ai}x.hist=[...(x.hist||[]),H(v,`${v==='invai'?'송장':'하역·포장'} AI 검증: ${ai.verdict}`)]});
-  toast(`${v==='invai'?'송장':'하역·포장'} AI 검증 결과: ${ai.verdict}`);
+  const iv=v==='invai',bad=iv&&ai.verdict==='부적합',good=iv&&ai.verdict==='적합';
+  await qUpdate(mid,qid,x=>{if(iv){x.invAI=ai;if(bad){x.alarm={at:T(),by:A.uid,text:'송장 AI 검증 부적합'};x.vreqAt=null}else if(good){x.alarm=null;if(!x.vreqAt){x.vreqAt=T();x.vreqBy=A.uid}}}else{x.packAI=ai}x.hist=[...(x.hist||[]),H(v,`${iv?'송장':'하역·포장'} AI 검증: ${ai.verdict}${bad?' → 원청에 알림':good?' → 원청에 검수 요청':''}`)]});
+  toast(bad?'송장이 승인 내용과 다릅니다. 원청에 알림을 보냈습니다':good?'송장 적합: 원청에 검수 요청을 보냈습니다':`${iv?'송장':'하역·포장'} AI 검증 결과: ${ai.verdict}`);
  }catch(e){toast(aiErr(e))}ibusy('','')}
 
 /* ---------- 사진대지 · 자재검수요청서 (표준 양식) ---------- */
@@ -953,14 +999,28 @@ const goForm=(id,fsel)=>setTimeout(()=>{const e=document.getElementById(id);if(!
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.tagName==='DETAILS'&&d.dataset.fold)A.fold[d.dataset.fold]=d.open},true);
 /* ---------- 공급원승인: 공통 조각 ---------- */
 /* 대시보드 공급원 승인 단계 (결정 사항): 승인요청 / 원청검토대기 / 승인 / 감리검토대기 / 감리승인 / 부적합. 서류 제출 대기(req)는 단계 줄 밖에서 따로 셉니다 */
-const G1of=subs=>{const c=(...st)=>subs.filter(s=>st.includes(s.stage)).length;return[['승인요청',['ai'],'tg','업체가 서류를 냄 · AI 1차 검토'],['원청 검토 대기',['review','qa','pm'],'tg','작성(품질·공사) → 검토(품질팀장) → 승인(현장소장)'],['승인',['ready'],'tg','원청 내부 결재 승인 · 감리 제출 전'],['감리 검토 대기',['sup'],'tg','감리(외부 결재) 검토 중'],['감리 승인',['done','cond'],'tb','감리 승인 (조건부 포함)'],['부적합',['fix'],'tr','보완 요청 · 반려']].map(x=>({l:x[0],k:x[1],c:x[2],t:x[3],n:c(...x[1])}))};
+/* 공급원 승인 단계 (2026-12-08 사용자 결정): 서류 제출 대기 > AI 1차 검토 > 원청(회사명) 검토 대기 > 감리 검토 대기 > 감리 승인.
+   부적합·보완은 따로 칸을 두지 않고, 생긴 단계 안에서 빨간색으로 셉니다.
+   - AI 1차 검토: AI가 부적합·보완으로 본 건(원청 확인 전) + 그 결과로 업체에 보완을 요청한 건
+   - 원청 검토 대기: AI 적합(또는 AI 없이 넘긴) 뒤 작성·검토·승인 중인 건. 품질팀장·현장소장 반려는 빨강
+   - 감리 검토 대기: 감리 결재 중. 감리 반려(업체 보완)는 빨강 */
+const fixFrom=s=>s.fixFrom||([...(s.hist||[])].reverse().find(h=>h.act==='fix'||h.act==='rej')?.act==='rej'?'sup':'ai');
+function g1(s){switch(s.stage){case'req':return{k:'req'};case'ai':return{k:'ai'};
+ case'fix':return fixFrom(s)==='sup'?{k:'sup',bad:'감리 반려 · 업체 보완 중'}:{k:'ai',bad:'보완 요청 · 업체 보완 중'};
+ case'review':return s.ai&&s.ai.verdict!=='적합'&&(s.hist||[]).slice(-1)[0]?.act!=='back'?{k:'ai',bad:'AI 부적합 · 원청 확인 필요'}:(s.hist||[]).slice(-1)[0]?.act==='back'?{k:'dl',bad:'내부 반려 · 다시 작성'}:{k:'dl'};
+ case'qa':case'pm':case'ready':return{k:'dl'};case'sup':return{k:'sup'};case'done':case'cond':return{k:'fin'}}return{k:'etc'}}
+const G1DEF=()=>[['req','서류 제출 대기','ty','업체가 승인서류를 올릴 차례'],['ai','AI 1차 검토','tg','업체 제출 → AI 1차 검토 → 원청 확인. AI 부적합과 업체 보완 요청 건은 빨간색으로 셉니다'],['dl',(A.cfg?.company||'원청')+' 검토 대기','tg','AI 1차 검토 적합 → 작성 → 품질팀장 검토 → 현장소장 승인 → 감리 제출. 내부 반려는 빨간색'],['sup','감리 검토 대기','tg','감리 결재 중. 감리 반려(업체 보완)는 빨간색'],['fin','감리 승인','tb','감리 승인 (조건부 포함)']];
+const G1of=subs=>G1DEF().map(([k,l,c,t])=>{const L=subs.filter(s=>g1(s).k===k);return{k,l,c,t,n:L.length,bad:L.filter(s=>g1(s).bad).length}});
+/* 단계 거르기 키: 'ai' = 그 단계 전체, 'ai!' = 그 단계의 부적합·보완만 */
+const stIn=(s,key)=>{const only=key.endsWith('!'),g=g1(s);return g.k===(only?key.slice(0,-1):key)&&(!only||!!g.bad)};
+const spill=s=>{const g=g1(s);return g.bad?tpill(g.bad,'tr'):pill(s.stage)};
 /* 대시보드 반입검수 단계 (결정 사항): 검수요청 / 검수승인 / 부적합 / 승인 */
 const G2of=mats=>{const q=mats.flatMap(reqs),c=st=>q.filter(x=>x.stage===st).length;return[['검수요청',['req'],'tg','원청 → 감리 검수요청 · 합동 검수 대기'],['검수승인',['pass'],'tg','원청·감리 합동 검수 적합 · 감리 승인 대기'],['부적합',['ng'],'tr','검수 부적합'],['승인',['ok'],'tb','감리 승인 · 원청에 통보']].map(x=>({l:x[0],k:x[1],c:x[2],t:x[3],n:c(x[1][0])}))};
-const stepRow=(G,key,act)=>{const mx=Math.max(1,...G.map(x=>x.n));return`<div class="steps2" style="--n:${G.length}">${G.map(x=>`<button class="s2 ${x.c==='tr'?'bad sep':''}" title="${esc(x.t||'')}" aria-pressed="${act!=null&&act===(x.k.join?x.k.join(','):x.k)}" data-act="${key}" data-v="${x.k.join?x.k.join(','):x.k}" style="--c:var(--${x.c})"><span class="sl">${x.l}</span><b>${x.n}</b><span class="pb"><i style="width:${x.n/mx*100}%"></i></span></button>`).join('')}</div>`};
-const pipe1=()=>`<div class="grp" style="margin-bottom:16px"><div class="gh" style="margin-bottom:12px"><h2>단계별 현황</h2><span class="tot">칸을 누르면 그 단계만 봅니다 · 서류 제출 대기 <button class="lk" data-act="st" data-v="req"><b>${vis().filter(s=>s.stage==='req').length}</b>건</button></span></div>${stepRow(G1of(vis()),'st',A.rstage)}${waitBox(W1of(vis()),1)}</div>`;
+const stepRow=(G,key,act)=>{const mx=Math.max(1,...G.map(x=>x.n));return`<div class="steps2" style="--n:${G.length}">${G.map(x=>{const v=x.k.join?x.k.join(','):x.k;return`<button class="s2 ${x.c==='tr'?'bad sep':''}${x.bad?' hasbad':''}" title="${esc(x.t||'')}" aria-pressed="${act!=null&&(act===v||act===v+'!')}" data-act="${key}" data-v="${v}" style="--c:var(--${x.c})"><span class="sl">${esc(x.l)}</span><b>${x.n}</b>${x.bad?`<span class="s2b">부적합·보완 ${x.bad}</span>`:''}<span class="pb"><i style="width:${x.n/mx*100}%"></i></span></button>`}).join('')}</div>`};
+const pipe1=()=>`<div class="grp" style="margin-bottom:16px"><div class="gh" style="margin-bottom:12px"><h2>단계별 현황</h2><span class="tot">칸을 누르면 그 단계만 봅니다 · 빨간 글씨는 그 단계에서 생긴 부적합·보완${(()=>{const n=vis().filter(s=>g1(s).bad).length;return n?` · <button class="lk" data-act="st" data-v="bad"><b style="color:var(--tr)">${n}</b>건만 보기</button>`:''})()}</span></div>${stepRow(G1of(vis()),'st',A.rstage)}${waitBox(W1of(vis()),1)}</div>`;
 const pipe2=()=>`<div class="grp" style="margin-bottom:16px">${stepRow(G2of(visM()),'ist')}</div>`;
 /* 단계별 대기 업체·공종: 업체 하나에 공종이 여러 개일 수 있어 업체별로 묶고 공종을 이어 씀. 끝난 단계(감리 승인, 검수 승인)는 빼고, 업체는 단계마다 4곳까지만 보여 줌 */
-const W1of=subs=>[{l:'서류 제출 대기',k:['req'],c:'ty'},...G1of(subs).filter(g=>!g.k.includes('done'))].map(g=>({...g,its:subs.filter(s=>g.k.includes(s.stage)).map(s=>({v:s.vendor,t:s.trade}))}));
+const W1of=subs=>G1of(subs).filter(g=>g.k!=='fin').map(g=>({...g,its:subs.filter(s=>g1(s).k===g.k).map(s=>({v:s.vendor,t:s.trade}))}));
 const W2of=mats=>G2of(mats).filter(g=>g.k[0]!=='ok').map(g=>({...g,its:mats.flatMap(m=>reqs(m).filter(q=>q.stage===g.k[0]).map(()=>({v:m.vendor,t:m.trade})))}));
 /* 처음에는 접혀 있고 제목 줄에 대기 업체 수와 건수만 보입니다. 누르면 단계별 목록이 열립니다 (대시보드와 공급원승인 현황이 같은 상태를 씀) */
 function waitBox(W,grp){const L=W.filter(g=>g.its.length),MAXV=4;
@@ -968,7 +1028,7 @@ function waitBox(W,grp){const L=W.filter(g=>g.its.length),MAXV=4;
  const nv=new Set(L.flatMap(g=>g.its.map(x=>x.v||'업체 미지정'))).size,ni=L.reduce((a,g)=>a+g.its.length,0);
  return`<div class="wait">${fold('wait'+grp,`<span class="wh">단계별 대기 업체 · 공종</span><span class="wn">${nv}곳 · ${ni}건</span>`,`<div class="wgrid">${L.map(g=>{const by=new Map();
   for(const x of g.its){const v=x.v||'업체 미지정',t=x.t||'공종 미지정';if(!by.has(v))by.set(v,new Map());by.get(v).set(t,(by.get(v).get(t)||0)+1)}
-  const tot=m=>[...m.values()].reduce((a,b)=>a+b,0),vs=[...by].sort((a,b)=>tot(b[1])-tot(a[1])||a[0].localeCompare(b[0],'ko')),st=g.k.join(',');
+  const tot=m=>[...m.values()].reduce((a,b)=>a+b,0),vs=[...by].sort((a,b)=>tot(b[1])-tot(a[1])||a[0].localeCompare(b[0],'ko')),st=g.k.join?g.k.join(','):g.k;
   return`<div class="wr"><span class="wl" style="--c:var(--${g.c})">${esc(g.l)} <b>${g.its.length}</b></span><span class="wc">${vs.slice(0,MAXV).map(([v,m])=>`<button class="wv" data-act="wv" data-g="${grp}" data-st="${st}" data-v="${esc(v)}" title="${esc(v)} 건만 목록에서 봅니다"><b>${esc(v)}</b>${[...m].map(([t,n])=>esc(t)+(n>1?` <i>${n}</i>`:'')).join(' · ')}</button>`).join('')}${vs.length>MAXV?`<button class="wv more" data-act="${grp===1?'st':'ist'}" data-v="${st}">외 ${vs.length-MAXV}곳</button>`:''}</span></div>`}).join('')}</div>`)}</div>`}
 /* 업체 공급원승인 현황: 지금 해야 할 일(노랑) / 진행 중(초록) / 완료(파랑) 세 칸. 위 숫자 칸과 아래 목록이 같은 열·같은 색 */
 function venReqView(){
@@ -990,7 +1050,7 @@ function subList(){const e=$('#sublist');if(!e)return;const m=mem(),vend=m.role=
  const L=vis().filter(s=>['req','fix'].includes(s.stage)).sort((a,b)=>(a.deadline||'9').localeCompare(b.deadline||'9'));
  e.innerHTML=`<div class="card"><div class="ch"><div><h2>${vend?'제출할 서류':'업체 제출 대기'} <small class="note">${L.length}건</small></h2><p class="note" style="margin:2px 0 0">${vend?'계약 완료로 요청됐거나 보완 요청을 받은 자재입니다. 눌러서 서류를 올립니다':'서류 요청(계약 완료)과 보완 요청 뒤 업체 제출을 기다리는 건입니다'}</p></div></div>
  ${L.length?`<div class="tw" style="box-shadow:none"><table class="tbl stack"><thead><tr><th>자재</th>${vend?'':'<th>업체</th>'}<th>현장 · 공종</th><th>구분</th><th class="r">기한</th><th></th></tr></thead><tbody>${L.map(s=>{const over=s.deadline&&s.deadline<today();return`<tr class="ck" data-act="open" data-v="${esc(s.id)}"><td><b style="font-weight:500">${esc(s.mat)}</b> <small style="color:var(--mut)">${esc(s.spec||'')}</small></td>${vend?'':`<td>${esc(s.vendor)}</td>`}<td>${esc(sname(s.site))} · ${esc(s.trade)}</td><td>${pill(s.stage)}</td><td class="r num" style="color:var(--${over&&s.stage==='req'?'ng':'ink'})">${esc(s.deadline||'-')}</td><td class="r">${canAct(s)?'<span class="btn sm pri">서류 올리기</span>':''}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">대기 중인 건이 없습니다</p>'}</div>`}
-/* ---------- 자재검수: 검수현황(모바일 사진) / 검수대장 ---------- */
+/* ---------- 자재검수: 사진 · 검수대장 ---------- */
 const ALLOWIMG=['image/jpeg','image/png','image/webp','image/gif'];
 async function shrink(f){try{const bm=await createImageBitmap(f);const sc=Math.min(1,1600/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));return new File([b],(f.name||'photo').replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'})}catch(e){return ALLOWIMG.includes(f.type)?f:null}}
 async function upPhotos(files){const out=[];for(const f of files){const g=await shrink(f);if(!g){toast('읽을 수 없는 사진 형식입니다 (JPG·PNG로 찍어 주세요)');continue}const r=await A.assets.upload(g,{type:g.type||'image/jpeg'});out.push({id:r.id,name:g.name,at:T(),uid:A.uid})}return out}
@@ -1014,7 +1074,7 @@ function ilogView(){
  paint(`<div class="ph"><div><h1>검수대장</h1><p class="lead">반입 검수 기록 전체입니다. 행을 누르면 송장·사진·AI 결과와 이력을 봅니다</p></div>${A.dl?'<button class="btn" data-act="xllog">엑셀 내려받기</button>':''}</div>
  <div class="tw"><div class="tbar"><div class="seg">${seg.map(x=>`<button data-act="ilf" data-v="${x[0]}" aria-selected="${f===x[0]}">${x[1]} <b>${x[2]}</b></button>`).join('')}</div><input id="ilq" type="search" placeholder="자재, 업체, 메모 찾기" value="${esc(A.ilq||'')}"></div>
  <table class="tbl stack"><thead><tr><th class="r">반입일</th>${all?'<th>현장</th>':''}<th>공종</th><th>자재</th><th>협력업체 · 자재업체</th><th>수량</th><th>송장 AI</th><th>포장 AI</th><th class="r">사진</th><th>단계</th></tr></thead><tbody>
- ${L.length?L.map(([m,r])=>`<tr class="ck" data-act="openm" data-v="${esc(m.id)}"><td class="r num">${esc(r.date||'')}</td>${all?`<td>${esc(sname(m.site))}</td>`:''}<td>${esc(m.trade)}</td><td><b style="font-weight:500">${esc(m.name)}</b> <small class="note">${esc(m.spec||'')}</small></td><td>${esc(m.vendor)}${m.maker&&m.maker!==m.vendor?`<br><small class="note">${esc(m.maker)}</small>`:''}</td><td>${esc(r.qty||'')}</td><td>${r.invAI?`${tpill(esc(r.invAI.verdict),aic(r.invAI.verdict))}`:''}</td><td>${r.packAI?`${tpill(esc(r.packAI.verdict),aic(r.packAI.verdict))}`:''}</td><td class="r num">${(r.packPhotos||[]).length+(r.specPhotos||[]).length+(r.photos||[]).length}</td><td>${ipill(r.stage)}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">검수 기록이 없습니다</td></tr>`}
+ ${L.length?L.map(([m,r])=>`<tr class="ck" data-act="openq" data-v="${esc(m.id)}|${esc(r.id)}"><td class="r num">${esc(r.date||'')}</td>${all?`<td>${esc(sname(m.site))}</td>`:''}<td>${esc(m.trade)}</td><td><b style="font-weight:500">${esc(m.name)}</b> <small class="note">${esc(m.spec||'')}</small></td><td>${esc(m.vendor)}${m.maker&&m.maker!==m.vendor?`<br><small class="note">${esc(m.maker)}</small>`:''}</td><td>${esc(r.qty||'')}</td><td>${r.invAI?`${tpill(esc(r.invAI.verdict),aic(r.invAI.verdict))}`:''}</td><td>${r.packAI?`${tpill(esc(r.packAI.verdict),aic(r.packAI.verdict))}`:''}</td><td class="r num">${(r.packPhotos||[]).length+(r.specPhotos||[]).length+(r.photos||[]).length}</td><td>${qpill(r)}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">검수 기록이 없습니다</td></tr>`}
  </tbody></table></div>`,'ilog');
 }
 async function dlSubZip(id){const s=A.subs.find(x=>x.id===id);if(!s)return;toast('서류 묶음을 만드는 중입니다');
@@ -1056,7 +1116,7 @@ async function xlGo(b,tr){const L=A.xl.rows.filter(r=>!r.err);b.disabled=true;le
 
 /* ---------- 의견·오류 보내기, 백업 ---------- */
 function fbSheet(){A.sheet={t:'f'};$('#sheet').innerHTML=`<div class="sh"><div><h2 style="font-size:22px">의견·오류 보내기</h2><p class="note" style="margin:4px 0 0">불편한 점, 오류, 바라는 기능을 적어 주세요. 관리자 화면에 모입니다</p></div><button class="x" data-act="close" aria-label="닫기">×</button></div>
- <div class="fg" style="margin-top:16px"><div class="w"><label for="fb-t">내용</label><textarea id="fb-t" rows="5" placeholder="예: 검수현황에서 사진을 올리면 화면이 멈춥니다 (아이폰, 사파리)"></textarea><small class="help">어느 화면에서 무엇을 했을 때 어떻게 됐는지 적으면 빨리 고칠 수 있습니다</small></div>
+ <div class="fg" style="margin-top:16px"><div class="w"><label for="fb-t">내용</label><textarea id="fb-t" rows="5" placeholder="예: 자재검수에서 사진을 올리면 화면이 멈춥니다 (아이폰, 사파리)"></textarea><small class="help">어느 화면에서 무엇을 했을 때 어떻게 됐는지 적으면 빨리 고칠 수 있습니다</small></div>
  <div class="w"><span class="lb">화면 캡처 (선택)</span><input id="fb-img" type="file" accept="image/*"></div></div><div class="btns"><button class="btn pri" data-act="fbsend" style="flex:1">보내기</button></div>`;
  $('#sheet').hidden=false;$('#scrim').hidden=false}
 async function fbSend(b){const t=$('#fb-t').value.trim();if(!t)return toast('내용을 적어 주세요');b.disabled=true;
@@ -1252,6 +1312,7 @@ async function unDemo(){let n=0;for(const [col,L] of [['subs',A.subs],['mats',A.
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t){if(e.target.closest('#drop'))$('#f-file')?.click();return}
  const a=t.dataset.act,v=t.dataset.v;
+ if(a==='openq'){const [mi,qi]=v.split('|');A.sheet={t:'q',id:mi,q:qi};A.sheetVer='';return refreshSheet(true)}if(a==='planv'){A.sheet={t:'p',v};A.sheetVer='';return refreshSheet(true)}if(a==='pzip')return dlPhotoZip(v,t.dataset.t||'');if(a==='inf'){A.inf=v;return inspView()}
  if(a==='open')return openSub(v);if(a==='openm')return openMat(v);if(a==='close')return closeSheet();
  if(a==='st'){if(location.hash!=='#approvals')A.q='';A.rstage=A.rstage===v&&location.hash==='#approvals'?'':v;location.hash='approvals';if(location.hash==='#approvals')render();return}
  if(a==='rclear'){A.rstage='';return reqView()}
@@ -1313,7 +1374,7 @@ function bind(t){
  if(A.vf&&['v-name','v-biz','v-memo'].includes(t.id)){A.vf[{'v-name':'name','v-biz':'bizNo','v-memo':'memo'}[t.id]]=val;return true}
  if(t.dataset.row){const [pre,i,k]=t.dataset.row.split('|'),L=rowArr(pre);if(L&&L[+i]){L[+i][k]=val;if(k==='email')t.classList.toggle('bad',!!val&&!EMAIL.test(val))}return true}
  return false}
-document.addEventListener('input',e=>{const t=e.target;if(bind(t))return;if(t.id==='rq'){A.q=t.value;rtb()}else if(t.id==='mq'){A.mq=t.value;mtb()}else if(t.id==='rq2'){A.rq2=t.value;regView()}else if(t.id==='ilq'){A.ilq=t.value;ilogView()}else if(t.id==='memo')A.memo[t.dataset.k]=t.value;else if(t.classList.contains('qmemo')){A.qm=A.qm||{};A.qm[t.dataset.q]=t.value}else if(t.classList.contains('spcap')){A.scap=A.scap||{};A.scap[t.dataset.q]=t.value}});
+document.addEventListener('input',e=>{const t=e.target;if(bind(t))return;if(t.id==='inq'){A.inq=t.value;return inspView()}if(t.id==='rq'){A.q=t.value;rtb()}else if(t.id==='mq'){A.mq=t.value;mtb()}else if(t.id==='rq2'){A.rq2=t.value;regView()}else if(t.id==='ilq'){A.ilq=t.value;ilogView()}else if(t.id==='memo')A.memo[t.dataset.k]=t.value;else if(t.classList.contains('qmemo')){A.qm=A.qm||{};A.qm[t.dataset.q]=t.value}else if(t.classList.contains('spcap')){A.scap=A.scap||{};A.scap[t.dataset.q]=t.value}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='v-biz'&&A.vf){A.vf.bizNo=t.value;return venView()}if(t.dataset.srow||SVF[t.id]){bind(t);return}if(t.id==='st-f'){const f=t.files[0];t.value='';if(f)saveMyStamp(f);return}if(t.id==='ag-f'){const f=t.files[0];t.value='';if(f)saveAgentStamp(f);return}if(t.id==='st-t'){if(myStamp(A.uid))docRef('stamps',A.uid).update({title:t.value}).then(()=>toast('직책을 저장했습니다'),e=>toast(dbErr(e)));return}if(t.id==='logo-f'){const f=t.files[0];t.value='';if(f)logoUp(f);return}if(t.id==='restore-f'){const f=t.files[0];t.value='';if(f)restore(f);return}if(t.type==='checkbox'&&(t.dataset.row||t.classList.contains('ctr'))){bind(t);return}if(IF[t.id]){bind(t);return}if(CF[t.id]&&A.cf){if(t.id!=='c-find')bind(t);return}if(t.dataset.row||['nv-name','nv-biz','v-find','v-name','v-memo','i-find'].includes(t.id))return;
  if(t.id==='site'){A.site=t.value;try{localStorage.setItem('jo_site',t.value)}catch(x){}A.painted='';render()}
  else if(t.id==='mf'){A.mf=t.value;mtb()}

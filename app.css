@@ -400,3 +400,17 @@ details>summary{cursor:pointer}
 /* 왼쪽 아래 내 계정 칸: 이름이 한 글자씩 꺾이지 않게, 좁으면 '계정 바꾸기'를 아래 줄로 */
 .who-me{flex-wrap:wrap}.who-me>div{min-width:8em}
 @media(max-width:600px){.stack tr.tgrp td::before{display:none}}
+/* 2026-12-08 공급원승인 단계별 부적합·보완(빨강), 송장 부적합 알림, 자재검수 행 목록 */
+.s2.hasbad{background:color-mix(in srgb,var(--tr) 7%,var(--soft));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tr) 30%,transparent)}
+.s2 .s2b{font-size:12px;font-weight:700;color:var(--tr);display:flex;align-items:center;gap:5px;line-height:1.2}
+.s2 .s2b::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tr);flex:none}
+.alarm{background:color-mix(in srgb,var(--tr) 9%,var(--card));border:1px solid color-mix(in srgb,var(--tr) 35%,var(--line));border-radius:14px;padding:12px 16px;margin-bottom:14px;line-height:1.55}
+.alarm b{color:var(--tr);margin-right:6px}
+.alarm ul{margin:6px 0 0;padding-left:18px}
+.alarm li{margin:2px 0}
+.alarm.sm{padding:8px 12px;margin:0 0 8px;font-size:13px}
+.badge.red{background:var(--tr)}
+.vbar{margin:4px 0 8px;gap:8px;flex-wrap:wrap}
+.tg .lk{font-size:12px;font-weight:400;margin-left:10px;color:var(--mut)}
+tr.alarmrow td{background:color-mix(in srgb,var(--tr) 6%,var(--card))}
+.okline{color:var(--tg);font-size:13px;font-weight:600;margin:0 0 8px}
