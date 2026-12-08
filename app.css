@@ -414,3 +414,18 @@ details>summary{cursor:pointer}
 .tg .lk{font-size:12px;font-weight:400;margin-left:10px;color:var(--mut)}
 tr.alarmrow td{background:color-mix(in srgb,var(--tr) 6%,var(--card))}
 .okline{color:var(--tg);font-size:13px;font-weight:600;margin:0 0 8px}
+/* 위 목록(고정) · 아래 작성창(스크롤) 구역: 넓은 화면에서 창 높이에 맞춤. 목록은 접을 수 있음 */
+.sp-tg{margin-left:auto;flex:none}
+.split.shut .sp-top table{display:none}
+.split.shut .sp-top .tbar{border-bottom:0}
+.split.fit{display:flex;flex-direction:column;height:var(--sph)}
+.split.fit .sp-top{flex:0 1 auto;min-height:0;max-height:38%;display:flex;flex-direction:column}
+.split.fit.shut .sp-top{max-height:none}
+.split.fit .sp-top>.tw{min-height:0;overflow:auto}
+.split.fit .sp-top .tbar{position:sticky;top:0;z-index:3;background:var(--card)}
+.split.fit .sp-top thead th{position:sticky;top:var(--tbh,58px);z-index:2}
+.split.fit .sp-form{flex:1 1 0;min-height:0;overflow:auto;margin-top:12px;border-radius:18px;overscroll-behavior:contain}
+.split.fit .sp-form>.wform:first-child{margin-top:0}
+.view:has(.split.fit){padding-bottom:16px}
+.alarm.late{background:color-mix(in srgb,var(--ty) 14%,var(--card));border-color:color-mix(in srgb,var(--ty) 50%,var(--line))}
+.alarm.late b{color:var(--tyi,var(--ink))}
